@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>New Tab</title>
+<!--
+  Halcyon start page – shared by the Android, C# and Rust versions.
+  The browser shell passes the search engine as ?se=<key> (duckduckgo, google, bing, brave, ecosia, startpage).
+  #breathe, #sounds, #stretch, #focus open a calm tool directly (used by the break reminder).
+  Everything is stored locally (localStorage); the page loads nothing from the internet except site favicons.
+-->
+<style>
+:root {
+  --sky1: #1b1440; --sky2: #4a2a6b; --sky3: #e0876a; --orb: #ffd2a6; --wave: rgba(20, 16, 48, .55);
+  --text: #f4f1fb; --muted: rgba(244, 241, 251, .68); --glass: rgba(255, 255, 255, .09); --glass-b: rgba(255, 255, 255, .16);
+  --accent: #5eead4; --accent-ink: #062b27; --panel: #141826; --panel2: #1d2235; --danger: #fb7185;
+  --radius: 18px;
+}
+body[data-scene="dawn"]   { --sky1: #2b3a67; --sky2: #c46b8a; --sky3: #ffc59e; --orb: #fff1c9; --wave: rgba(60, 40, 80, .45); }
+body[data-scene="lagoon"] { --sky1: #06283d; --sky2: #0d5c75; --sky3: #4fb3bf; --orb: #e6fffb; --wave: rgba(2, 30, 45, .55); }
+body[data-scene="forest"] { --sky1: #0f241c; --sky2: #2d5a3d; --sky3: #a3c585; --orb: #f4ffd6; --wave: rgba(8, 26, 18, .55); }
+body[data-scene="dusk"]   { --sky1: #1b1440; --sky2: #4a2a6b; --sky3: #e0876a; --orb: #ffd2a6; --wave: rgba(20, 16, 48, .55); }
+body[data-scene="night"]  { --sky1: #05070f; --sky2: #111a36; --sky3: #2c3e72; --orb: #dfe7ff; --wave: rgba(3, 5, 14, .6); }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  color: var(--text); background: var(--sky1); overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- animated scene ---------- */
+.sky { position: fixed; inset: 0; z-index: -1; overflow: hidden;
+  background: linear-gradient(180deg, var(--sky1) 0%, var(--sky2) 55%, var(--sky3) 100%); transition: background 1.2s; }
+.orb { position: absolute; width: 34vmin; height: 34vmin; left: 50%; top: 52%; transform: translate(-50%, -50%);
+  border-radius: 50%; background: radial-gradient(circle, var(--orb) 0%, transparent 70%); opacity: .55; filter: blur(4px);
+  animation: glow 9s ease-in-out infinite alternate; }
+.wave { position: absolute; left: -50%; width: 200%; height: 40%; bottom: -18%; border-radius: 45%;
+  background: var(--wave); animation: drift 38s linear infinite; }
+.wave.w2 { bottom: -22%; opacity: .7; animation-duration: 52s; animation-direction: reverse; }
+.wave.w3 { bottom: -27%; opacity: .9; animation-duration: 70s; }
+@keyframes drift { from { transform: translateX(0) rotate(0deg); } to { transform: translateX(25%) rotate(360deg); } }
+@keyframes glow { from { opacity: .4; transform: translate(-50%, -50%) scale(.95); } to { opacity: .7; transform: translate(-50%, -50%) scale(1.05); } }
+
+/* ---------- layout ---------- */
+.top { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 16px 0; }
+.ghost { background: var(--glass); border: 1px solid var(--glass-b); border-radius: 999px; padding: 7px 14px;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.ghost:hover { background: rgba(255, 255, 255, .16); }
+main { max-width: 860px; margin: 0 auto; padding: 4vh 18px 48px; }
+.hero { text-align: center; }
+.clock { font-size: clamp(56px, 11vw, 104px); font-weight: 200; letter-spacing: -2px; line-height: 1; text-shadow: 0 4px 30px rgba(0, 0, 0, .25); }
+.greet { font-size: 20px; color: var(--muted); margin: 8px 0 26px; }
+#search { display: flex; max-width: 620px; margin: 0 auto; background: rgba(255, 255, 255, .92); border-radius: 999px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .25); overflow: hidden; }
+#q { flex: 1; min-width: 0; border: 0; background: transparent; color: #1b1d29; padding: 15px 22px; font-size: 17px; outline: none; }
+#search button { border: 0; background: var(--accent); color: var(--accent-ink); width: 56px; font-size: 20px; font-weight: 700; }
+.engine { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+.dials { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; margin: 34px auto 0; max-width: 720px; }
+.dial { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 10px; text-decoration: none; color: var(--text);
+  background: var(--glass); border: 1px solid var(--glass-b); border-radius: var(--radius); backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px); transition: transform .2s, background .2s; position: relative; }
+.dial:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .15); }
+.dial .tile { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-weight: 700; font-size: 19px; color: #fff; overflow: hidden; }
+.dial .tile img { width: 28px; height: 28px; }
+.dial span { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dial.add { color: var(--muted); border-style: dashed; background: transparent; cursor: pointer; font: inherit; }
+.dial.add .tile { background: transparent; border: 1px dashed var(--glass-b); color: var(--muted); }
+
+.calm { margin-top: 38px; }
+.calm h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 600; margin: 0 0 12px; text-align: center; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.card { text-align: left; padding: 16px; background: var(--glass); border: 1px solid var(--glass-b); border-radius: var(--radius);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: grid; gap: 2px; transition: transform .2s, background .2s; }
+.card:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .15); }
+.card svg { width: 30px; height: 30px; margin-bottom: 8px; color: var(--accent); }
+.card b { font-size: 16px; }
+.card small { color: var(--muted); }
+.card .live { color: var(--accent); font-weight: 600; }
+.prompt { text-align: center; color: var(--muted); font-style: italic; margin: 26px auto 10px; max-width: 560px; }
+.intent { display: flex; align-items: center; gap: 10px; max-width: 560px; margin: 0 auto; padding: 8px 8px 8px 16px;
+  background: var(--glass); border: 1px solid var(--glass-b); border-radius: 999px; color: var(--muted); font-size: 14px; }
+.intent input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); outline: none; padding: 6px 4px; }
+
+/* ---------- panels ---------- */
+.sheet { position: fixed; inset: 0; background: rgba(5, 6, 14, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  display: grid; place-items: center; padding: 16px; z-index: 10; }
+.sheet[hidden] { display: none; }
+.panel { position: relative; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, .08); border-radius: 24px; padding: 26px 24px 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
+.panel h3 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
+.panel .sub { color: var(--muted); margin: 0 0 18px; }
+.x { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--panel2); font-size: 20px; line-height: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.chip { border: 1px solid rgba(255, 255, 255, .14); background: transparent; border-radius: 999px; padding: 7px 13px; font-size: 14px; }
+.chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn { border: 0; border-radius: 999px; padding: 11px 22px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.btn.alt { background: var(--panel2); color: var(--text); font-weight: 500; }
+.row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 14px 0 8px; }
+.toggle { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; margin-top: 6px; }
+.toggle input { accent-color: var(--accent); width: 18px; height: 18px; }
+
+/* breathe */
+.stage { display: grid; place-items: center; height: 260px; margin-top: 8px; }
+.breath { position: relative; width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+  background: radial-gradient(circle at 35% 30%, #a7f3e4, var(--accent) 55%, #1d8f80); color: var(--accent-ink);
+  transform: scale(1); transition-property: transform; transition-timing-function: ease-in-out; }
+/* glow as a gradient that fades to fully transparent (a blurred box-shadow leaves a visible box when scaled) */
+.breath::before { content: ""; position: absolute; inset: -45%; border-radius: 50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle closest-side, transparent 50%, rgba(94, 234, 212, .3) 52%, rgba(94, 234, 212, .1) 70%, transparent 100%); }
+.breath b { display: block; font-size: 14px; transform-origin: center; }
+.breath span { font-size: 26px; font-weight: 300; }
+.stage-info { text-align: center; color: var(--muted); min-height: 22px; }
+
+/* sounds */
+.sounds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.snd { border: 1px solid rgba(255, 255, 255, .1); background: var(--panel2); border-radius: 16px; padding: 12px 14px; text-align: left; }
+.snd.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.snd header { display: flex; align-items: center; gap: 10px; }
+.snd header b { flex: 1; font-weight: 600; }
+.snd header i { font-style: normal; font-size: 20px; }
+.snd small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.snd input[type=range] { width: 100%; margin-top: 10px; accent-color: var(--accent); }
+.snd:not(.on) input[type=range] { display: none; }
+.master { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+.master input[type=range] { flex: 1; min-width: 140px; accent-color: var(--accent); }
+.master select { background: var(--panel2); border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; padding: 6px 8px; }
+
+/* stretch + focus rings */
+.ringwrap { position: relative; width: 210px; height: 210px; margin: 10px auto 0; }
+.ringwrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ringwrap circle { fill: none; stroke-width: 10; }
+.ringwrap .bg { stroke: var(--panel2); }
+.ringwrap .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .5s linear; }
+.ringwrap .mid { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+.ringwrap .big { font-size: 46px; font-weight: 200; line-height: 1; }
+.ringwrap .emoji { font-size: 54px; line-height: 1; }
+.ringwrap small { display: block; color: var(--muted); margin-top: 6px; }
+.step-title { text-align: center; font-size: 19px; font-weight: 600; margin: 14px 0 4px; }
+.step-text { text-align: center; color: var(--muted); min-height: 44px; margin: 0 auto; max-width: 420px; }
+.dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--panel2); }
+.dots i.done { background: var(--accent); opacity: .5; }
+.dots i.cur { background: var(--accent); }
+
+/* settings */
+.field { display: grid; gap: 6px; margin-bottom: 12px; }
+.field input, .field select { background: var(--panel2); border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; padding: 10px 12px; outline: none; }
+.dial-edit { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 8px; margin-bottom: 8px; }
+.dial-edit input { min-width: 0; background: var(--panel2); border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; padding: 8px 10px; outline: none; }
+.dial-edit button { border: 0; background: transparent; color: var(--danger); font-size: 20px; width: 34px; }
+.scenes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.scene { height: 58px; border-radius: 12px; border: 2px solid transparent; display: grid; align-items: end; padding: 4px 6px; font-size: 12px; text-align: left; }
+.scene.on { border-color: var(--accent); }
+
+@media (max-width: 640px) {
+  main { padding-top: 2vh; }
+  .cards { grid-template-columns: repeat(2, 1fr); }
+  .dials { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .dial { padding: 10px 4px 8px; }
+  .dial .tile { width: 40px; height: 40px; }
+  .dial span { font-size: 12px; }
+  .sounds { grid-template-columns: 1fr; }
+  .panel { padding: 22px 16px 18px; }
+  .scenes { grid-template-columns: repeat(3, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave, .orb { animation: none; }
+  .dial, .card { transition: none; }
+}
+</style>
+</head>
+<body data-scene="dusk">
+<div class="sky" aria-hidden="true"><div class="orb"></div><div class="wave w1"></div><div class="wave w2"></div><div class="wave w3"></div></div>
+
+<header class="top">
+  <button class="ghost" id="sceneBtn" title="Change the background scene">◐ <span id="sceneName">Dusk</span></button>
+  <button class="ghost" id="editBtn" title="Customize this page" aria-label="Customize">⚙ Customize</button>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="clock" id="clock">--:--</div>
+    <div class="greet" id="greet">Hello</div>
+    <form id="search" role="search">
+      <input id="q" type="search" placeholder="Search or type a web address" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search">
+      <button type="submit" aria-label="Go">→</button>
+    </form>
+    <div class="engine" id="engineLabel"></div>
+  </section>
+
+  <section class="dials" id="dials" aria-label="Speed dial"></section>
+
+  <section class="calm" aria-label="Calm corner">
+    <h2>Calm corner</h2>
+    <div class="cards">
+      <button class="card" data-open="breathe">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="16" cy="16" r="5"/><circle cx="16" cy="16" r="10" opacity=".55"/><circle cx="16" cy="16" r="14.5" opacity=".25"/></svg>
+        <b>Breathe</b><small id="breatheHint">Slow down in one minute</small>
+      </button>
+      <button class="card" data-open="sounds">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 16h3M9 10v12M14 6v20M19 11v10M24 8v16M29 14v4"/></svg>
+        <b>Sounds</b><small id="soundHint">Rain, waves &amp; focus beats</small>
+      </button>
+      <button class="card" data-open="stretch">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="6" r="3"/><path d="M5 12l11 3 11-3M16 15v6l-5 8M16 21l5 8"/></svg>
+        <b>Stretch</b><small>Desk reset &amp; eye relief</small>
+      </button>
+      <button class="card" data-open="focus">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="16" cy="17" r="11"/><path d="M16 11v6l4 3M13 3h6"/></svg>
+        <b>Focus</b><small id="focusHint">Timer with gentle breaks</small>
+      </button>
+    </div>
+    <p class="prompt" id="prompt"></p>
+    <label class="intent"><span>Today I'd like to…</span><input id="intent" maxlength="120" placeholder="write one small intention"></label>
+  </section>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <button class="x" id="closePanel" aria-label="Close">×</button>
+
+    <!-- Breathe -->
+    <section data-panel="breathe" hidden>
+      <h3 id="panelTitle">Breathe</h3>
+      <p class="sub">Follow the circle. Breathe in as it grows, out as it shrinks.</p>
+      <div class="chips" id="patternChips"></div>
+      <div class="chips" id="lengthChips"></div>
+      <label class="toggle"><input type="checkbox" id="cues"> Soft tone at each phase</label>
+      <div class="stage"><div class="breath" id="breath"><div><b id="phase">Ready</b><span id="phaseCount"></span></div></div></div>
+      <div class="stage-info" id="breathInfo">Pick a rhythm and press start.</div>
+      <div class="row"><button class="btn" id="breathStart">Start</button></div>
+    </section>
+
+    <!-- Sounds -->
+    <section data-panel="sounds" hidden>
+      <h3>Sounds</h3>
+      <p class="sub">Mix calming layers. Everything is generated on your device – no streaming.</p>
+      <div class="sounds" id="soundList"></div>
+      <div class="master">
+        <span>Volume</span><input type="range" id="master" min="0" max="100" value="70" aria-label="Master volume">
+        <label>Stop after <select id="sleep"><option value="0">never</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
+        <button class="btn alt" id="stopAll">Stop all</button>
+      </div>
+    </section>
+
+    <!-- Stretch -->
+    <section data-panel="stretch" hidden>
+      <h3>Stretch</h3>
+      <p class="sub">A short routine for your back, neck and eyes.</p>
+      <div class="chips" id="routineChips"></div>
+      <div class="ringwrap"><svg viewBox="0 0 220 220"><circle class="bg" cx="110" cy="110" r="96"/><circle class="fg" id="stretchRing" cx="110" cy="110" r="96"/></svg>
+        <div class="mid"><div><div class="emoji" id="stepEmoji">🧘</div><small id="stepTime"></small></div></div></div>
+      <div class="step-title" id="stepTitle"></div>
+      <p class="step-text" id="stepText"></p>
+      <div class="dots" id="stepDots"></div>
+      <div class="row"><button class="btn alt" id="stepPrev">Back</button><button class="btn" id="stepGo">Start</button><button class="btn alt" id="stepNext">Skip</button></div>
+    </section>
+
+    <!-- Focus -->
+    <section data-panel="focus" hidden>
+      <h3>Focus</h3>
+      <p class="sub">Work in calm blocks, with a real break in between.</p>
+      <div class="chips" id="focusChips"></div>
+      <div class="ringwrap"><svg viewBox="0 0 220 220"><circle class="bg" cx="110" cy="110" r="96"/><circle class="fg" id="focusRing" cx="110" cy="110" r="96"/></svg>
+        <div class="mid"><div><div class="big" id="focusTime">25:00</div><small id="focusMode">Focus</small></div></div></div>
+      <p class="step-text" id="focusInfo" style="margin-top:12px"></p>
+      <div class="row"><button class="btn" id="focusGo">Start</button><button class="btn alt" id="focusReset">Reset</button></div>
+    </section>
+
+    <!-- Customize -->
+    <section data-panel="edit" hidden>
+      <h3>Customize</h3>
+      <p class="sub">Saved only in this browser.</p>
+      <div class="field"><label for="nameIn">Your name (for the greeting)</label><input id="nameIn" maxlength="30" placeholder="optional"></div>
+      <div class="label">Scene</div>
+      <div class="scenes" id="sceneList"></div>
+      <div class="label">Speed dial</div>
+      <div id="dialEdit"></div>
+      <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn alt" id="dialAdd">+ Add site</button><button class="btn alt" id="dialReset">Restore defaults</button></div>
+      <div class="row"><button class="btn" id="editDone">Done</button></div>
+    </section>
+  </div>
+</div>
+
+<script>
+'use strict';
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const KEY = 'halcyon.start.v1';
+  const ENGINES = {
+    duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='],
+    google: ['Google', 'https://www.google.com/search?q='],
+    bing: ['Bing', 'https://www.bing.com/search?q='],
+    brave: ['Brave Search', 'https://search.brave.com/search?q='],
+    ecosia: ['Ecosia', 'https://www.ecosia.org/search?q='],
+    startpage: ['Startpage', 'https://www.startpage.com/do/search?q=']
+  };
+  const DEFAULT_DIALS = [
+    { t: 'YouTube', u: 'https://www.youtube.com' },
+    { t: 'Wikipedia', u: 'https://www.wikipedia.org' },
+    { t: 'Reddit', u: 'https://www.reddit.com' },
+    { t: 'GitHub', u: 'https://github.com' },
+    { t: 'Twitch', u: 'https://www.twitch.tv' },
+    { t: 'OpenStreetMap', u: 'https://www.openstreetmap.org' },
+    { t: 'Weather', u: 'https://www.windy.com' }
+  ];
+  const SCENES = { dawn: 'Dawn', lagoon: 'Lagoon', forest: 'Forest', dusk: 'Dusk', night: 'Night' };
+  const PROMPTS = [
+    'Unclench your jaw. Drop your shoulders. You are allowed to go slowly.',
+    'One thing at a time is still progress.',
+    'Notice three things you can hear right now.',
+    'Your attention is precious – spend it on purpose.',
+    'Take one breath that is longer on the way out than on the way in.',
+    'Close the tabs you do not need. Lighter already.',
+    'What would make the next hour feel good?',
+    'Look away from the screen and let your eyes find the horizon.',
+    'Rest is part of the work, not a reward for it.',
+    'Drink a glass of water before the next click.',
+    'Be as kind to yourself as you are to a good friend.',
+    'Finished is better than perfect.',
+    'Sit tall, feet on the floor, and feel the ground hold you.',
+    'You do not have to read everything. Choose.',
+    'Small pauses keep big days calm.',
+    'Breathe in for four, out for six. Again.',
+    'Is this tab helping you right now?',
+    'Stretch your fingers wide, then make a soft fist. Repeat.',
+    'A walk outside counts as productive.',
+    'Slow is smooth, smooth is fast.',
+    'What can you let go of today?'
+  ];
+
+  // ---------- storage ----------
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { st = {}; }
+  if (!Array.isArray(st.dials)) st.dials = DEFAULT_DIALS.slice();
+  if (!SCENES[st.scene]) st.scene = autoScene();
+  st.focusLog = st.focusLog || {};
+  st.breathe = Object.assign({ pattern: 'box', minutes: 1, cues: false }, st.breathe || {});
+  st.sounds = st.sounds || {};
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } };
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  function autoScene() {
+    const h = new Date().getHours();
+    return h < 6 ? 'night' : h < 10 ? 'dawn' : h < 17 ? 'lagoon' : h < 21 ? 'dusk' : 'night';
+  }
+
+  // ---------- search ----------
+  const params = new URLSearchParams(location.search);
+  const engineKey = ENGINES[params.get('se')] ? params.get('se') : 'duckduckgo';
+  const engine = ENGINES[engineKey];
+  $('engineLabel').textContent = 'Searching with ' + engine[0];
+
+  function toUrl(text) {
+    const s = text.trim();
+    if (!s) return null;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^(about|data|view-source):/i.test(s)) return s;
+    if (!/\s/.test(s)) {
+      if (/^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?(\/.*)?$/i.test(s)) return 'http://' + s;
+      if (/^[^\s/:]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s)) return 'https://' + s;
+    }
+    return engine[1] + encodeURIComponent(s);
+  }
+  $('search').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const url = toUrl($('q').value);
+    if (url) location.href = url;
+  });
+
+  // ---------- clock & greeting ----------
+  function tick() {
+    const d = new Date();
+    $('clock').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const h = d.getHours();
+    const part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    $('greet').textContent = part + (st.name ? ', ' + st.name : '');
+  }
+  tick();
+  setInterval(tick, 5000);
+  const doy = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
+  $('prompt').textContent = '“' + PROMPTS[doy % PROMPTS.length] + '”';
+
+  // daily intention
+  const intent = $('intent');
+  intent.value = st.intent && st.intent.d === today() ? st.intent.t : '';
+  intent.addEventListener('input', () => { st.intent = { d: today(), t: intent.value }; save(); });
+
+  // ---------- scene ----------
+  function applyScene() {
+    document.body.dataset.scene = st.scene;
+    $('sceneName').textContent = SCENES[st.scene];
+  }
+  applyScene();
+  $('sceneBtn').addEventListener('click', () => {
+    const keys = Object.keys(SCENES);
+    st.scene = keys[(keys.indexOf(st.scene) + 1) % keys.length];
+    save(); applyScene(); renderSceneList();
+  });
+
+  // ---------- speed dial ----------
+  function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+  function colorFor(s) {
+    let h = 0;
+    for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return 'hsl(' + h + ' 55% 42%)';
+  }
+  function normalizeUrl(u) {
+    u = (u || '').trim();
+    if (!u) return '';
+    return /^[a-z][a-z0-9+.-]*:/i.test(u) ? u : 'https://' + u;
+  }
+  function renderDials() {
+    const box = $('dials');
+    box.textContent = '';
+    st.dials.forEach((d) => {
+      const url = normalizeUrl(d.u);
+      if (!/^https?:\/\//i.test(url)) return; // only web links on the start page
+      const a = document.createElement('a');
+      a.className = 'dial';
+      a.href = url;
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      const name = d.t || hostOf(url) || url;
+      tile.style.background = colorFor(hostOf(url) || name);
+      tile.textContent = name.charAt(0).toUpperCase();
+      const img = new Image();
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => { if (img.naturalWidth > 4) { tile.textContent = ''; tile.style.background = '#fff'; tile.appendChild(img); } };
+      img.src = new URL('/favicon.ico', url).href;
+      const span = document.createElement('span');
+      span.textContent = name;
+      a.append(tile, span);
+      box.appendChild(a);
+    });
+    const add = document.createElement('button');
+    add.className = 'dial add';
+    add.innerHTML = '<div class="tile">+</div><span>Add</span>';
+    add.addEventListener('click', () => { openPanel('edit'); addDialRow(); });
+    box.appendChild(add);
+  }
+  renderDials();
+
+  // ---------- panels ----------
+  const sheet = $('sheet');
+  let current = null;
+  function openPanel(name) {
+    document.querySelectorAll('[data-panel]').forEach((s) => { s.hidden = s.dataset.panel !== name; });
+    sheet.hidden = false;
+    current = name;
+    if (name === 'edit') renderEdit();
+    const first = sheet.querySelector('[data-panel="' + name + '"] button, [data-panel="' + name + '"] input');
+    if (first) first.focus({ preventScroll: true });
+  }
+  function closePanel() {
+    if (current === 'edit') { saveEdit(); renderDials(); tick(); }
+    sheet.hidden = true;
+    current = null;
+    if (/^#(breathe|sounds|stretch|focus|edit)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  }
+  document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openPanel(b.dataset.open)));
+  $('closePanel').addEventListener('click', closePanel);
+  $('editBtn').addEventListener('click', () => openPanel('edit'));
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) closePanel(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) closePanel(); });
+  function fromHash() {
+    const m = /^#(breathe|sounds|stretch|focus|edit)$/.exec(location.hash);
+    if (m) openPanel(m[1]);
+  }
+  window.addEventListener('hashchange', fromHash);
+
+  // ---------- audio ----------
+  let ctx = null, masterGain = null;
+  function audio() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = $('master').value / 100;
+      masterGain.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function chime(freq, len, vol) {
+    const c = audio();
+    if (!c) return;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq || 528;
+    g.gain.setValueAtTime(0.0001, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(vol || 0.18, c.currentTime + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + (len || 1.6));
+    o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime + (len || 1.6) + 0.1);
+  }
+
+  // ---------- breathe ----------
+  const PATTERNS = {
+    box: { name: 'Box 4·4·4·4', steps: [['in', 4], ['hold', 4], ['out', 4], ['rest', 4]] },
+    relax: { name: 'Relax 4·7·8', steps: [['in', 4], ['hold', 7], ['out', 8]] },
+    even: { name: 'Balance 5·5', steps: [['in', 5], ['out', 5]] },
+    unwind: { name: 'Unwind 4·6', steps: [['in', 4], ['out', 6]] }
+  };
+  const PHASE_TEXT = { in: 'Breathe in', hold: 'Hold', out: 'Breathe out', rest: 'Rest' };
+  const breath = $('breath');
+  let bTimer = null, bCount = null, bEnd = 0, bCycles = 0;
+  function chipRow(box, items, active, onPick) {
+    box.textContent = '';
+    items.forEach(([key, label]) => {
+      const c = document.createElement('button');
+      c.className = 'chip' + (key === active ? ' on' : '');
+      c.textContent = label;
+      c.addEventListener('click', () => onPick(key));
+      box.appendChild(c);
+    });
+  }
+  function renderBreatheChips() {
+    chipRow($('patternChips'), Object.keys(PATTERNS).map((k) => [k, PATTERNS[k].name]), st.breathe.pattern,
+      (k) => { st.breathe.pattern = k; save(); stopBreath(); renderBreatheChips(); });
+    chipRow($('lengthChips'), [[1, '1 min'], [3, '3 min'], [5, '5 min']], st.breathe.minutes,
+      (k) => { st.breathe.minutes = k; save(); stopBreath(); renderBreatheChips(); });
+  }
+  renderBreatheChips();
+  $('cues').checked = !!st.breathe.cues;
+  $('cues').addEventListener('change', (e) => { st.breathe.cues = e.target.checked; save(); });
+
+  function runPhase(i) {
+    const steps = PATTERNS[st.breathe.pattern].steps;
+    if (i >= steps.length) { i = 0; bCycles++; }
+    if (i === 0 && Date.now() >= bEnd) return finishBreath();
+    const [kind, secs] = steps[i];
+    $('phase').textContent = PHASE_TEXT[kind];
+    breath.style.transitionDuration = secs + 's';
+    if (kind === 'in') breath.style.transform = 'scale(1.9)';
+    if (kind === 'out') breath.style.transform = 'scale(1)';
+    if (st.breathe.cues) chime(kind === 'in' ? 432 : kind === 'out' ? 324 : 384, 0.9, 0.12);
+    let left = secs;
+    $('phaseCount').textContent = left;
+    clearInterval(bCount);
+    bCount = setInterval(() => { left--; if (left > 0) $('phaseCount').textContent = left; }, 1000);
+    const remaining = Math.max(0, Math.ceil((bEnd - Date.now()) / 1000));
+    $('breathInfo').textContent = remaining > 0 ? Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0') + ' left' : 'Last round…';
+    bTimer = setTimeout(() => runPhase(i + 1), secs * 1000);
+  }
+  function startBreath() {
+    audio();
+    bEnd = Date.now() + st.breathe.minutes * 60000;
+    bCycles = 0;
+    $('breathStart').textContent = 'Stop';
+    runPhase(0);
+  }
+  function stopBreath(msg) {
+    clearTimeout(bTimer); clearInterval(bCount); bTimer = null;
+    breath.style.transitionDuration = '1s';
+    breath.style.transform = 'scale(1)';
+    $('phase').textContent = 'Ready';
+    $('phaseCount').textContent = '';
+    $('breathStart').textContent = 'Start';
+    $('breathInfo').textContent = msg || 'Pick a rhythm and press start.';
+  }
+  function finishBreath() {
+    stopBreath('Well done – ' + bCycles + ' calm breaths. Notice how you feel.');
+    $('phase').textContent = 'Done';
+    if (st.breathe.cues) chime(528, 2.2, 0.15);
+    st.breathedOn = today();
+    save();
+    $('breatheHint').textContent = 'Done today – lovely';
+  }
+  $('breathStart').addEventListener('click', () => (bTimer ? stopBreath() : startBreath()));
+  if (st.breathedOn === today()) $('breatheHint').textContent = 'Done today – lovely';
+
+  // ---------- sounds ----------
+  const bufCache = {};
+  function noise(kind) {
+    if (bufCache[kind]) return bufCache[kind];
+    const len = ctx.sampleRate * 8, fade = Math.floor(ctx.sampleRate * 0.25);
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate), tmp = new Float32Array(len + fade);
+    for (let ch = 0; ch < 2; ch++) {
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
+      for (let i = 0; i < tmp.length; i++) {
+        const w = Math.random() * 2 - 1;
+        if (kind === 'pink') {
+          b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.96900 * b2 + w * 0.1538520;
+          b3 = 0.86650 * b3 + w * 0.3104856; b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
+          tmp[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
+        } else if (kind === 'brown') {
+          last = (last + 0.02 * w) / 1.02; tmp[i] = last * 3.5;
+        } else tmp[i] = w * 0.5;
+      }
+      // Blend the extra tail into the head: the last sample flows straight into the first, so the loop never clicks.
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = i < fade ? tmp[i] * (i / fade) + tmp[len + i] * (1 - i / fade) : tmp[i];
+    }
+    return (bufCache[kind] = buf);
+  }
+  function src(kind) {
+    const s = ctx.createBufferSource();
+    s.buffer = noise(kind);
+    s.loop = true;
+    s.start(0, Math.random() * 4);
+    return s;
+  }
+  function filter(type, freq, q) { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q; return f; }
+  function lfo(freq, depth, target) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; g.gain.value = depth; o.connect(g); g.connect(target); o.start();
+    return o;
+  }
+  const SOUNDS = {
+    rain: { icon: '🌧', name: 'Rain', hint: 'Steady shower on a window', build(out) {
+      const a = src('pink'), hp = filter('highpass', 500), lp = filter('lowpass', 7000);
+      a.connect(hp); hp.connect(lp); lp.connect(out);
+      const b = src('brown'), g = ctx.createGain(); g.gain.value = 0.35; b.connect(g); g.connect(out);
+      return [a, b];
+    } },
+    ocean: { icon: '🌊', name: 'Ocean', hint: 'Slow waves rolling in', build(out) {
+      const a = src('brown'), lp = filter('lowpass', 520), g = ctx.createGain();
+      g.gain.value = 0.55; a.connect(lp); lp.connect(g); g.connect(out);
+      const l1 = lfo(0.09, 0.45, g.gain);
+      const b = src('pink'), hp = filter('highpass', 1800), g2 = ctx.createGain();
+      g2.gain.value = 0.12; b.connect(hp); hp.connect(g2); g2.connect(out);
+      const l2 = lfo(0.09, 0.1, g2.gain);
+      return [a, b, l1, l2];
+    } },
+    wind: { icon: '🍃', name: 'Wind', hint: 'Breeze through the trees', build(out) {
+      const a = src('pink'), bp = filter('bandpass', 600, 0.7), g = ctx.createGain();
+      g.gain.value = 0.9; a.connect(bp); bp.connect(g); g.connect(out);
+      return [a, lfo(0.05, 320, bp.frequency), lfo(0.13, 0.35, g.gain)];
+    } },
+    brown: { icon: '🟤', name: 'Brown noise', hint: 'Deep, soft rumble', build(out) {
+      const a = src('brown'), lp = filter('lowpass', 900); a.connect(lp); lp.connect(out); return [a];
+    } },
+    pink: { icon: '🌸', name: 'Pink noise', hint: 'Even, gentle hiss', build(out) {
+      const a = src('pink'), g = ctx.createGain(); g.gain.value = 0.6; a.connect(g); g.connect(out); return [a];
+    } },
+    focus: { icon: '🎧', name: 'Focus beats', hint: '14 Hz beta · use headphones', build(out) { return beats(out, 14); } },
+    calm: { icon: '🎧', name: 'Calm beats', hint: '10 Hz alpha · use headphones', build(out) { return beats(out, 10); } },
+    deep: { icon: '🎧', name: 'Deep rest beats', hint: '6 Hz theta · use headphones', build(out) { return beats(out, 6); } }
+  };
+  function beats(out, hz) {
+    const merger = ctx.createChannelMerger(2), l = ctx.createOscillator(), r = ctx.createOscillator(), g = ctx.createGain();
+    l.frequency.value = 200; r.frequency.value = 200 + hz;
+    l.connect(merger, 0, 0); r.connect(merger, 0, 1);
+    g.gain.value = 0.22; merger.connect(g); g.connect(out);
+    l.start(); r.start();
+    return [l, r];
+  }
+  const playing = {};
+  let sleepTimer = null;
+  function setLayer(key, on) {
+    if (on) {
+      if (!audio()) return;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(vol(key), ctx.currentTime + 1.5);
+      g.connect(masterGain);
+      playing[key] = { g, nodes: SOUNDS[key].build(g) };
+    } else if (playing[key]) {
+      const p = playing[key];
+      delete playing[key];
+      p.g.gain.cancelScheduledValues(ctx.currentTime);
+      p.g.gain.setValueAtTime(Math.max(p.g.gain.value, 0.0001), ctx.currentTime);
+      p.g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.2);
+      setTimeout(() => { p.nodes.forEach((n) => { try { n.stop(); } catch (e) { /* already stopped */ } }); p.g.disconnect(); }, 1400);
+    }
+    renderSounds();
+  }
+  const vol = (key) => Math.max(0.0001, (st.sounds[key] == null ? 60 : st.sounds[key]) / 100);
+  function renderSounds() {
+    const box = $('soundList');
+    box.textContent = '';
+    Object.keys(SOUNDS).forEach((key) => {
+      const s = SOUNDS[key], on = !!playing[key];
+      const el = document.createElement('div');
+      el.className = 'snd' + (on ? ' on' : '');
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+      el.setAttribute('aria-pressed', on);
+      el.innerHTML = '<header><i></i><b></b><span></span></header><small></small>';
+      el.querySelector('i').textContent = s.icon;
+      el.querySelector('b').textContent = s.name;
+      el.querySelector('span').textContent = on ? '■' : '▶';
+      el.querySelector('small').textContent = s.hint;
+      const r = document.createElement('input');
+      r.type = 'range'; r.min = 1; r.max = 100; r.value = Math.round(vol(key) * 100);
+      r.setAttribute('aria-label', s.name + ' volume');
+      r.addEventListener('click', (e) => e.stopPropagation());
+      r.addEventListener('keydown', (e) => e.stopPropagation());
+      r.addEventListener('input', () => {
+        st.sounds[key] = +r.value; save();
+        if (playing[key]) playing[key].g.gain.setTargetAtTime(vol(key), ctx.currentTime, 0.1);
+      });
+      el.appendChild(r);
+      const toggle = () => setLayer(key, !playing[key]);
+      el.addEventListener('click', toggle);
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      box.appendChild(el);
+    });
+    const n = Object.keys(playing).length;
+    $('soundHint').innerHTML = n ? '<span class="live">● Playing ' + n + ' layer' + (n > 1 ? 's' : '') + '</span>' : 'Rain, waves &amp; focus beats';
+  }
+  renderSounds();
+  $('master').addEventListener('input', (e) => { if (masterGain) masterGain.gain.setTargetAtTime(e.target.value / 100, ctx.currentTime, 0.1); });
+  $('stopAll').addEventListener('click', () => Object.keys(playing).forEach((k) => setLayer(k, false)));
+  $('sleep').addEventListener('change', (e) => {
+    clearTimeout(sleepTimer);
+    const min = +e.target.value;
+    if (min) sleepTimer = setTimeout(() => { Object.keys(playing).forEach((k) => setLayer(k, false)); e.target.value = '0'; }, min * 60000);
+  });
+
+  // ---------- rings ----------
+  const RING = 2 * Math.PI * 96;
+  function ring(el, frac) { el.style.strokeDasharray = RING; el.style.strokeDashoffset = RING * (1 - Math.max(0, Math.min(1, frac))); }
+  const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.max(0, s % 60)).padStart(2, '0');
+
+  // ---------- stretch ----------
+  const ROUTINES = {
+    desk: { name: 'Desk reset · 2 min', steps: [
+      ['🧘', 'Sit tall', 15, 'Plant your feet, lengthen your spine and let your shoulders drop away from your ears.'],
+      ['↙️', 'Neck – left side', 15, 'Gently tilt your left ear toward your left shoulder. Breathe into the right side of your neck.'],
+      ['↘️', 'Neck – right side', 15, 'Now the other way: right ear toward right shoulder. No pulling, just let gravity help.'],
+      ['🔄', 'Shoulder rolls', 20, 'Roll both shoulders slowly up, back and down. Make the circles big and lazy.'],
+      ['✋', 'Wrists & fingers', 20, 'Stretch one arm forward, palm up, and softly pull the fingers back. Switch hands halfway.'],
+      ['🫁', 'Chest opener', 20, 'Interlace your fingers behind your back, lift your chest and look slightly upward.'],
+      ['🌄', 'Look far away', 20, 'Find the farthest point you can see and rest your eyes there. Let your face soften.']
+    ] },
+    eyes: { name: 'Eye relief · 1 min', steps: [
+      ['🤲', 'Palming', 15, 'Rub your palms until they are warm, then cup them over your closed eyes. Enjoy the darkness.'],
+      ['🌳', 'Far focus', 20, 'Look at something at least six metres away. Let your eyes relax into the distance.'],
+      ['😌', 'Slow blinks', 10, 'Blink slowly ten times, as if you were about to fall asleep.'],
+      ['⭕', 'Eye circles', 15, 'Trace a big, slow circle with your eyes. Halfway through, switch direction.']
+    ] }
+  };
+  let rKey = 'desk', sIdx = 0, sLeft = 0, sTimer = null;
+  function renderRoutineChips() {
+    chipRow($('routineChips'), Object.keys(ROUTINES).map((k) => [k, ROUTINES[k].name]), rKey, (k) => { rKey = k; resetStretch(); renderRoutineChips(); });
+  }
+  function showStep() {
+    const steps = ROUTINES[rKey].steps, s = steps[sIdx];
+    $('stepEmoji').textContent = s[0];
+    $('stepTitle').textContent = (sIdx + 1) + '/' + steps.length + ' · ' + s[1];
+    $('stepText').textContent = s[3];
+    $('stepTime').textContent = sTimer ? sLeft + ' s' : s[2] + ' s';
+    ring($('stretchRing'), sTimer ? 1 - sLeft / s[2] : 0);
+    const dots = $('stepDots');
+    dots.textContent = '';
+    steps.forEach((_, i) => { const d = document.createElement('i'); d.className = i < sIdx ? 'done' : i === sIdx ? 'cur' : ''; dots.appendChild(d); });
+  }
+  function goStep(i, autoplay) {
+    const steps = ROUTINES[rKey].steps;
+    if (i >= steps.length) {
+      clearInterval(sTimer); sTimer = null;
+      $('stepEmoji').textContent = '🌿';
+      $('stepTitle').textContent = 'All done';
+      $('stepText').textContent = 'Nicely done. Take one slow breath before you go back.';
+      $('stepTime').textContent = '';
+      ring($('stretchRing'), 1);
+      $('stepGo').textContent = 'Again';
+      chime(528, 2, 0.14);
+      sIdx = steps.length;
+      return;
+    }
+    sIdx = Math.max(0, i);
+    sLeft = steps[sIdx][2];
+    if (autoplay && sTimer) chime(440, 0.8, 0.1);
+    showStep();
+  }
+  function resetStretch() { clearInterval(sTimer); sTimer = null; $('stepGo').textContent = 'Start'; goStep(0); }
+  $('stepGo').addEventListener('click', () => {
+    if (sIdx >= ROUTINES[rKey].steps.length) resetStretch();
+    if (sTimer) { clearInterval(sTimer); sTimer = null; $('stepGo').textContent = 'Resume'; showStep(); return; }
+    audio();
+    $('stepGo').textContent = 'Pause';
+    sTimer = setInterval(() => {
+      sLeft--;
+      if (sLeft <= 0) goStep(sIdx + 1, true);
+      else showStep();
+    }, 1000);
+    showStep();
+  });
+  $('stepNext').addEventListener('click', () => goStep(sIdx + 1, true));
+  $('stepPrev').addEventListener('click', () => { if (sIdx >= ROUTINES[rKey].steps.length) resetStretch(); else goStep(sIdx - 1, true); });
+  renderRoutineChips();
+  resetStretch();
+
+  // ---------- focus ----------
+  const PRESETS = { p25: [25, 5, '25 / 5'], p50: [50, 10, '50 / 10'], p15: [15, 3, '15 / 3'] };
+  let fKey = st.focusPreset && PRESETS[st.focusPreset] ? st.focusPreset : 'p25';
+  let fMode = 'focus', fTotal = 0, fEndAt = 0, fLeft = 0, fTimer = null;
+  function fDuration() { return PRESETS[fKey][fMode === 'focus' ? 0 : 1] * 60; }
+  function renderFocusChips() {
+    chipRow($('focusChips'), Object.keys(PRESETS).map((k) => [k, PRESETS[k][2] + ' min']), fKey, (k) => {
+      fKey = k; st.focusPreset = k; save(); resetFocus(); renderFocusChips();
+    });
+  }
+  function renderFocus() {
+    $('focusTime').textContent = mmss(fLeft);
+    $('focusMode').textContent = fMode === 'focus' ? 'Focus' : 'Break – step away';
+    ring($('focusRing'), 1 - fLeft / fTotal);
+    const done = st.focusLog[today()] || 0;
+    $('focusInfo').textContent = done ? 'Focus blocks today: ' + done + ' ' + '●'.repeat(Math.min(done, 12)) : 'One block at a time.';
+    $('focusHint').innerHTML = fTimer ? '<span class="live">● ' + (fMode === 'focus' ? 'Focus' : 'Break') + ' ' + mmss(fLeft) + '</span>' : (done ? done + ' block' + (done > 1 ? 's' : '') + ' today' : 'Timer with gentle breaks');
+    document.title = fTimer ? '⏳ ' + mmss(fLeft) + ' · ' + (fMode === 'focus' ? 'Focus' : 'Break') : 'New Tab';
+  }
+  function resetFocus() { clearInterval(fTimer); fTimer = null; fMode = 'focus'; fTotal = fLeft = fDuration(); $('focusGo').textContent = 'Start'; renderFocus(); }
+  function focusTick() {
+    fLeft = Math.round((fEndAt - Date.now()) / 1000);
+    if (fLeft <= 0) {
+      if (fMode === 'focus') { st.focusLog[today()] = (st.focusLog[today()] || 0) + 1; save(); }
+      fMode = fMode === 'focus' ? 'break' : 'focus';
+      fTotal = fLeft = fDuration();
+      fEndAt = Date.now() + fLeft * 1000;
+      chime(fMode === 'break' ? 660 : 528, 2.2, 0.16);
+      setTimeout(() => chime(fMode === 'break' ? 880 : 396, 1.8, 0.12), 350);
+    }
+    renderFocus();
+  }
+  $('focusGo').addEventListener('click', () => {
+    if (fTimer) { clearInterval(fTimer); fTimer = null; $('focusGo').textContent = 'Resume'; renderFocus(); return; }
+    audio();
+    fEndAt = Date.now() + fLeft * 1000;
+    fTimer = setInterval(focusTick, 1000);
+    $('focusGo').textContent = 'Pause';
+    renderFocus();
+  });
+  $('focusReset').addEventListener('click', resetFocus);
+  renderFocusChips();
+  resetFocus();
+
+  // ---------- customize ----------
+  function renderSceneList() {
+    const box = $('sceneList');
+    box.textContent = '';
+    Object.keys(SCENES).forEach((k) => {
+      const b = document.createElement('button');
+      b.className = 'scene' + (k === st.scene ? ' on' : '');
+      b.textContent = SCENES[k];
+      b.setAttribute('data-scene', k);
+      b.style.background = sceneGradient(k);
+      b.addEventListener('click', () => { st.scene = k; save(); applyScene(); renderSceneList(); });
+      box.appendChild(b);
+    });
+  }
+  function sceneGradient(k) {
+    const g = { dawn: ['#2b3a67', '#c46b8a', '#ffc59e'], lagoon: ['#06283d', '#0d5c75', '#4fb3bf'], forest: ['#0f241c', '#2d5a3d', '#a3c585'],
+      dusk: ['#1b1440', '#4a2a6b', '#e0876a'], night: ['#05070f', '#111a36', '#2c3e72'] }[k];
+    return 'linear-gradient(180deg,' + g.join(',') + ')';
+  }
+  function addDialRow(d) {
+    const row = document.createElement('div');
+    row.className = 'dial-edit';
+    const t = document.createElement('input'), u = document.createElement('input'), x = document.createElement('button');
+    t.placeholder = 'Name'; t.value = d ? d.t : ''; t.maxLength = 30;
+    u.placeholder = 'example.com'; u.value = d ? d.u : ''; u.type = 'url'; u.spellcheck = false;
+    x.textContent = '×'; x.setAttribute('aria-label', 'Remove');
+    x.addEventListener('click', () => row.remove());
+    row.append(t, u, x);
+    $('dialEdit').appendChild(row);
+    if (!d) t.focus();
+  }
+  function renderEdit() {
+    $('nameIn').value = st.name || '';
+    renderSceneList();
+    $('dialEdit').textContent = '';
+    st.dials.forEach((d) => addDialRow(d));
+  }
+  function saveEdit() {
+    st.name = $('nameIn').value.trim();
+    st.dials = Array.from($('dialEdit').children).map((row) => {
+      const [t, u] = row.querySelectorAll('input');
+      return { t: t.value.trim(), u: normalizeUrl(u.value) };
+    }).filter((d) => /^https?:\/\/[^\s]+$/i.test(d.u)).slice(0, 24);
+    save();
+  }
+  $('dialAdd').addEventListener('click', () => addDialRow());
+  $('dialReset').addEventListener('click', () => { st.dials = DEFAULT_DIALS.slice(); save(); renderEdit(); });
+  $('editDone').addEventListener('click', closePanel);
+
+  fromHash();
+  if (!location.hash && matchMedia('(min-width: 641px)').matches) $('q').focus();
+})();
+</script>
+</body>
+</html>

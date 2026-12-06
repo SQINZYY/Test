@@ -1,0 +1,6 @@
+# build output (the finished apps are in release/)
+windows-csharp/bin/
+windows-csharp/obj/
+windows-csharp/tests/bin/
+windows-csharp/tests/obj/
+rust/target/
