@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Haus mit leuchtender Lampe im Fenster, innerhalb der 66dp-Sicherheitszone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#33FFB02E"
+        android:pathData="M54,60 m-12.5,0 a12.5,12.5 0 1 0 25,0 a12.5,12.5 0 1 0 -25,0 z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="4.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M32,52 L54,34 L76,52 L76,74 L32,74 Z" />
+    <path android:fillColor="#FFFFB02E"
+        android:pathData="M54,60 m-7,0 a7,7 0 1 0 14,0 a7,7 0 1 0 -14,0 z" />
+</vector>

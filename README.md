@@ -15,6 +15,7 @@ Jedes Projekt hat seinen eigenen Ordner mit Quellcode, Anleitung (`README.md`) u
 | [**Standbild**](standbild/) | Aus Videos oder Fotos druckfertige Poster in zwölf Stilen machen | [Standbild.apk](standbild/release/Standbild.apk) · [PC-Version](standbild/release/Standbild.html) |
 | [**Unterwegs**](unterwegs/) | Routenplaner mit frei kombinierbaren Verkehrsmitteln (zu Fuß, Rad, Auto, Bus, Bahn, Zug), Favoriten, Losgeh-Erinnerung | [Unterwegs.apk](unterwegs/release/Unterwegs.apk) |
 | [**Weckton**](weckton/) | Eigene MP3 als Klingelton für alle oder ausgewählte Wecker der Samsung-Uhr | [Weckton.apk](weckton/release/Weckton.apk) |
+| [**Zuhause**](zuhause/) | Smart Home: alle Geräte an/aus schalten und Lichter dimmen, nach Räumen, mit Szenen, direkt im WLAN (Home Assistant, Hue, Shelly, Tasmota, WLED, eigene URLs) | [Zuhause.apk](zuhause/release/Zuhause.apk) |
 
 Die Windows-Versionen von Klangraum und Klangwelt sind zu groß fürs Repo; wie man sie baut, steht in der jeweiligen Anleitung.
 
