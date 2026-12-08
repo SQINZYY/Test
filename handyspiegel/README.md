@@ -66,14 +66,21 @@ dann in der jeweiligen App.
 
 ## Probleme
 
-- **Handy taucht in der Auswahl nicht auf** – USB-Debugging ist aus oder das Kabel überträgt keine Daten. Manchmal hilft es,
-  am Handy in der USB-Benachrichtigung „Dateiübertragung“ zu wählen.
+- **Handy taucht in der Auswahl nicht auf** – unter „Verbinden“ auf **Handy wird nicht gefunden?** klicken. Dort zeigt der
+  Browser *alle* USB-Geräte; nach Auswahl des Handys steht da, woran es liegt (USB-Debugging aus, Kabel lädt nur, iPhone,
+  Fastboot-Modus …). Häufigster Grund: USB-Debugging ist (noch) aus. Nach dem Einschalten Kabel kurz ab- und wieder anstecken.
 - **Die Auswahlliste erscheint in der Seitenleiste nicht** – auf „Auswahlfenster erscheint nicht? Hier öffnen“ klicken und das Handy
   im kleinen Fenster wählen. Das ist nur einmal nötig, danach verbindet die Seitenleiste direkt.
-- **„Das Handy wird gerade von einem anderen Programm benutzt“** – adb, scrcpy, Android Studio oder Samsung Smart Switch schließen.
-  Läuft adb im Hintergrund, in der Eingabeaufforderung `adb kill-server` eingeben.
-- **„Windows gibt den USB-Zugriff aufs Handy nicht frei“** – passiert vor allem bei Samsung, wenn der Samsung-USB-Treiber installiert
-  ist. Dann die ADB-Schnittstelle auf den Windows-eigenen WinUSB-Treiber umstellen:
+- **„Der Browser kommt nicht an die USB-Debugging-Schnittstelle“** – adb, scrcpy, Android Studio oder Samsung Smart Switch
+  schließen. Läuft adb im Hintergrund, in der Eingabeaufforderung `adb kill-server` eingeben. Läuft nichts davon, ist es ein
+  Treiber-Problem (nächster Punkt).
+- **„Windows gibt den USB-Zugriff aufs Handy nicht frei“** – ein Hersteller-Treiber belegt das Handy, vor allem bei Samsung
+  (der Treiber kommt oft mit Smart Switch mit). Lösung:
+  - **Samsung:** Windows-Einstellungen → Apps → Installierte Apps → **SAMSUNG USB Driver for Mobile Phones** deinstallieren,
+    dann das Handy ab- und wieder anstecken. Windows nimmt dann seinen eigenen Treiber, mit dem der Browser klarkommt.
+    (Smart Switch braucht den Treiber nur zum Sichern übers Kabel und installiert ihn bei Bedarf neu.)
+  - **Andere Hersteller oder wenn das nicht reicht:** die ADB-Schnittstelle auf den Windows-eigenen WinUSB-Treiber umstellen:
+
   1. [Zadig](https://zadig.akeo.ie/) herunterladen und starten (Handy eingesteckt, USB-Debugging an).
   2. *Options → List All Devices* anhaken.
   3. In der Liste den Eintrag mit **ADB Interface** wählen (z. B. „SAMSUNG Android ADB Interface“).
@@ -117,5 +124,6 @@ Ergebnis: `dist/HandySpiegel/` (entpackt ladbar) und `release/HandySpiegel.zip`.
 | `src/mirror.ts` | Verbindung USB → ADB → scrcpy, Video-Dekodierung, Steuerbefehle |
 | `src/keys.ts` | Welche PC-Taste was auf dem Handy auslöst |
 | `src/settings.ts` | Einstellungen und Standardwerte |
+| `src/diagnose.ts` | „Handy wird nicht gefunden?“: erklärt anhand der USB-Schnittstellen, woran es liegt |
 | `src/background.js` | Klick aufs Symbol öffnet Seitenbereich bzw. Fenster |
 | `vendor/scrcpy-server-v3.3.3` | unveränderter scrcpy-Server aus dem [offiziellen Release](https://github.com/Genymobile/scrcpy/releases/tag/v3.3.3) (SHA-256 `7e70323b…5354be0`) |

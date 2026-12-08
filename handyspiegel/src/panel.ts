@@ -6,6 +6,7 @@ import {
   type AndroidKeyCode,
 } from "@yume-chan/scrcpy";
 
+import { diagnoseDevice, NOT_LISTED_HELP, type Diagnosis } from "./diagnose.js";
 import { mapKeyDown } from "./keys.js";
 import { FriendlyError, PhoneMirror, type MirrorPhase } from "./mirror.js";
 import { loadSettings, needsRestart, saveSettings, type Settings } from "./settings.js";
@@ -17,6 +18,8 @@ const params = new URLSearchParams(location.search);
 const isWindow = params.has("fenster");
 /** Kleines Fenster, das nur die USB-Geräteauswahl anzeigt */
 const isPair = params.has("koppeln");
+/** Im Auswahlfenster direkt die Diagnose zeigen */
+const isDiagnose = params.has("diagnose");
 
 const LAST_SERIAL = "handyspiegel.lastSerial";
 /** Nach so langer Unsichtbarkeit wird die Übertragung pausiert (spart Akku) */
@@ -49,6 +52,17 @@ const els = {
   btnTakeBack: $<HTMLButtonElement>("btn-take-back"),
   btnPair: $<HTMLButtonElement>("btn-pair"),
   pairText: $("pair-text"),
+  btnPairDiagnose: $<HTMLButtonElement>("btn-pair-diagnose"),
+  btnDiagnose: $<HTMLButtonElement>("btn-diagnose"),
+  diag: $("view-diag"),
+  diagIntro: $("diag-intro"),
+  btnDiagRun: $<HTMLButtonElement>("btn-diag-run"),
+  diagResult: $("diag-result"),
+  diagTitle: $("diag-title"),
+  diagText: $("diag-text"),
+  diagDetails: $("diag-details"),
+  btnDiagConnect: $<HTMLButtonElement>("btn-diag-connect"),
+  btnDiagBack: $<HTMLButtonElement>("btn-diag-back"),
   tools: $("tools"),
   navbar: $("navbar"),
   settings: $<HTMLDialogElement>("settings"),
@@ -59,7 +73,7 @@ const els = {
 let settings: Settings = loadSettings();
 const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
 
-type View = "welcome" | "busy" | "yielded" | "pair" | "screen" | "capture";
+type View = "welcome" | "busy" | "yielded" | "pair" | "diag" | "screen" | "capture";
 let view: View = "welcome";
 
 function show(next: View): void {
@@ -68,6 +82,7 @@ function show(next: View): void {
   els.busy.hidden = next !== "busy";
   els.yielded.hidden = next !== "yielded";
   els.pair.hidden = next !== "pair";
+  els.diag.hidden = next !== "diag";
   els.screenWrap.hidden = next !== "screen";
   els.capture.hidden = next !== "capture";
   els.navbar.hidden = next !== "screen";
@@ -246,6 +261,8 @@ async function chooseDevice(): Promise<AdbDaemonWebUsbDevice | undefined> {
   // (manche Seitenleisten erlauben keine Dialoge) – dann ein kleines Fenster dafür öffnen.
   if (!isWindow && performance.now() - started < 600) {
     openPairWindow();
+  } else {
+    toast("Kein Handy ausgewählt – „Handy wird nicht gefunden?“ hilft weiter", 4500);
   }
   return undefined;
 }
@@ -686,13 +703,109 @@ els.btnPair.addEventListener("click", async () => {
   }
   if (!device) {
     els.pairText.textContent =
-      "Kein Handy ausgewählt. Taucht es nicht in der Liste auf, ist USB-Debugging aus oder das Kabel überträgt keine Daten.";
+      "Kein Handy ausgewählt. War die Liste leer? Dann unten auf „Handy wird nicht gefunden?“ klicken.";
     return;
   }
   post("paired");
   els.pairText.textContent = "Fertig! Das Fenster schließt sich gleich.";
   els.btnPair.hidden = true;
   setTimeout(() => window.close(), 900);
+});
+
+// ------------------------------------------------------------------ Diagnose
+
+function openDiagnosis(): void {
+  els.diagResult.hidden = true;
+  els.btnDiagConnect.hidden = true;
+  els.diagIntro.hidden = false;
+  els.btnDiagRun.textContent = "Alle USB-Geräte anzeigen";
+  els.btnDiagBack.hidden = false;
+  show("diag");
+}
+
+function showDiagnosis(d: Pick<Diagnosis, "kind" | "title" | "text" | "details">): void {
+  els.diagResult.className = `result ${d.kind}`;
+  els.diagTitle.textContent = d.title;
+  els.diagText.textContent = d.text;
+  els.diagDetails.textContent = d.details;
+  els.diagDetails.hidden = !d.details;
+  els.diagResult.hidden = false;
+  els.diagIntro.hidden = true;
+  els.btnDiagRun.textContent = "Nochmal prüfen";
+}
+
+async function runDiagnosis(): Promise<void> {
+  if (!navigator.usb) {
+    showDiagnosis({
+      kind: "bad",
+      title: "Dieser Browser erlaubt hier keinen USB-Zugriff (WebUSB fehlt).",
+      text: "Bitte Opera, Chrome oder Edge aktualisieren.",
+      details: navigator.userAgent,
+    });
+    return;
+  }
+  const started = performance.now();
+  let device: USBDevice | undefined;
+  try {
+    // Leere Filterliste = der Browser zeigt alle USB-Geräte, nicht nur solche mit USB-Debugging
+    device = await navigator.usb.requestDevice({ filters: [] });
+  } catch (e) {
+    if (!(e instanceof Error && e.name === "NotFoundError")) {
+      showDiagnosis({
+        kind: "bad",
+        title: "Die Geräteliste konnte nicht geöffnet werden.",
+        text: "",
+        details: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
+      });
+      return;
+    }
+  }
+
+  if (!device) {
+    if (!isWindow && !isPair && performance.now() - started < 600) {
+      // Die Seitenleiste zeigt die Liste nicht an – im eigenen Fenster probieren
+      openWindow("panel.html?koppeln=1&diagnose=1", 520, 720);
+      toast("Die Suche geht im neuen Fenster weiter");
+      return;
+    }
+    showDiagnosis({
+      kind: "bad",
+      title: "Kein Gerät ausgewählt.",
+      text: `Fehlte dein Handy auch in dieser Liste?\n${NOT_LISTED_HELP}`,
+      details: "",
+    });
+    return;
+  }
+
+  const diagnosis = diagnoseDevice(device);
+  console.info("Diagnose", diagnosis);
+  showDiagnosis(diagnosis);
+  if (diagnosis.hasAdb) {
+    if (isPair) {
+      // Die Seitenleiste darf das Handy jetzt benutzen
+      post("paired");
+      els.diagText.textContent += "\nDie Seitenleiste verbindet sich jetzt – dieses Fenster schließt sich gleich.";
+      els.btnDiagRun.hidden = true;
+      setTimeout(() => window.close(), 3500);
+    } else {
+      els.btnDiagConnect.hidden = false;
+    }
+  }
+}
+
+els.btnDiagnose.addEventListener("click", openDiagnosis);
+els.btnPairDiagnose.addEventListener("click", openDiagnosis);
+els.btnDiagRun.addEventListener("click", () => void runDiagnosis());
+els.btnDiagConnect.addEventListener("click", () => {
+  show("welcome");
+  void connect();
+});
+els.btnDiagBack.addEventListener("click", () => {
+  if (isPair) {
+    show("pair");
+  } else {
+    show("welcome");
+  }
 });
 
 // ------------------------------------------------------------------ Automatik
@@ -733,8 +846,9 @@ navigator.usb?.addEventListener("connect", () => {
 document.body.classList.toggle("window", isWindow);
 
 if (isPair) {
-  setStatus("Handy auswählen", "idle");
-  show("pair");
+  setStatus(isDiagnose ? "Handy suchen" : "Handy auswählen", "idle");
+  if (isDiagnose) openDiagnosis();
+  else show("pair");
 } else {
   setStatus("Nicht verbunden", "idle");
   show("welcome");

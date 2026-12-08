@@ -376,6 +376,57 @@ h1 {
   display: none;
 }
 
+/* Diagnose */
+.diag {
+  align-items: stretch;
+}
+
+.diag .lead {
+  margin-bottom: 2px;
+}
+
+.result {
+  padding: 10px 12px;
+  border-radius: 12px;
+  line-height: 1.45;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  user-select: text;
+}
+
+.result.ok {
+  background: rgba(95, 214, 138, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(95, 214, 138, 0.35);
+}
+
+.result.warn {
+  background: rgba(242, 195, 91, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(242, 195, 91, 0.35);
+}
+
+.result.bad {
+  background: rgba(255, 122, 122, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 122, 122, 0.3);
+}
+
+.result p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #d6dbe4;
+  white-space: pre-line;
+}
+
+.result pre {
+  margin: 8px 0 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--muted);
+  font: 11.5px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .yielded,
 .pair {
   align-items: center;

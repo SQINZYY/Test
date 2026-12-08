@@ -110,17 +110,20 @@ function createRenderer(canvas: HTMLCanvasElement): VideoFrameRenderer {
 function describeUsbError(e: unknown): unknown {
   if (e instanceof AdbDaemonWebUsbDevice.DeviceBusyError) {
     return new FriendlyError(
-      "Das Handy wird gerade von einem anderen Programm benutzt.",
-      "Schließe adb, scrcpy, Android Studio, Samsung Smart Switch oder ein anderes Fenster mit dem Handy-Spiegel. " +
-        "Läuft adb im Hintergrund, beendet es der Befehl „adb kill-server“ in der Eingabeaufforderung.",
+      "Der Browser kommt nicht an die USB-Debugging-Schnittstelle des Handys.",
+      "Entweder benutzt ein anderes Programm das Handy – dann adb, scrcpy, Android Studio, Samsung Smart Switch oder ein " +
+        "anderes Handy-Spiegel-Fenster schließen (läuft adb im Hintergrund: „adb kill-server“ in der Eingabeaufforderung).\n" +
+        "Oder ein Hersteller-Treiber belegt die Schnittstelle: bei Samsung den „SAMSUNG USB Driver for Mobile Phones“ " +
+        "deinstallieren (Windows-Einstellungen → Apps), dann das Handy neu einstecken. Details in der Anleitung unter „Probleme“.",
       "busy",
     );
   }
   if (e instanceof Error && (e.name === "SecurityError" || /access denied/i.test(e.message))) {
     return new FriendlyError(
       "Windows gibt den USB-Zugriff aufs Handy nicht frei.",
-      "Meist belegt ein Hersteller-Treiber (z. B. von Samsung) die ADB-Schnittstelle. " +
-        "Die Lösung (WinUSB-Treiber) steht in der Anleitung unter „Probleme“.",
+      "Meist belegt ein Hersteller-Treiber das Handy. Bei Samsung: in den Windows-Einstellungen → Apps den " +
+        "„SAMSUNG USB Driver for Mobile Phones“ deinstallieren, Handy ab- und wieder anstecken. " +
+        "Andere Hersteller und weitere Lösungen: Anleitung unter „Probleme“.",
       "access",
     );
   }
