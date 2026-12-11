@@ -13,6 +13,7 @@ Jedes Projekt hat seinen eigenen Ordner mit Quellcode, Anleitung (`README.md`) u
 | [**Klangwelt**](klangwelt/) | Musik-App im Spotify-Stil mit 81.000 Songs (Spotify Tracks Dataset), Mixe, Radio, Playlists, optional Spotify-Konto | [Klangwelt.apk](klangwelt/release/Klangwelt.apk) |
 | [**SetupBuilder**](setupbuilder/) | Gaming-PCs und Setups planen: passende Teile, Vergleiche, Budget, Import von Geizhals-Listen, eigenen PC erkennen | [SetupBuilder.apk](setupbuilder/release/SetupBuilder.apk) |
 | [**Standbild**](standbild/) | Aus Videos oder Fotos druckfertige Poster in zwölf Stilen machen | [Standbild.apk](standbild/release/Standbild.apk) · [PC-Version](standbild/release/Standbild.html) |
+| [**Tiefenuhr**](tiefenuhr/) | Uhr hinter dem Motiv wie beim iPhone-Tiefeneffekt: aufs Motiv tippen, Uhr gestalten, läuft als Live-Hintergrund | [Tiefenuhr.apk](tiefenuhr/release/Tiefenuhr.apk) |
 | [**Unterwegs**](unterwegs/) | Routenplaner mit frei kombinierbaren Verkehrsmitteln (zu Fuß, Rad, Auto, Bus, Bahn, Zug), Favoriten, Losgeh-Erinnerung | [Unterwegs.apk](unterwegs/release/Unterwegs.apk) |
 | [**Weckton**](weckton/) | Eigene MP3 als Klingelton für alle oder ausgewählte Wecker der Samsung-Uhr | [Weckton.apk](weckton/release/Weckton.apk) |
 

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e0f13">
+<title>Tiefenuhr</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Startseite -->
+  <section id="home" class="screen">
+    <header class="top">
+      <div class="brand"><span class="logo" aria-hidden="true"></span>Tiefenuhr</div>
+    </header>
+    <div class="home-body">
+      <div id="homeStage" class="stage home-stage" hidden>
+        <canvas id="homeCanvas"></canvas>
+      </div>
+      <div id="intro" class="intro">
+        <svg class="demo" viewBox="0 0 180 360" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a8de0"/><stop offset="1" stop-color="#bcd6f5"/></linearGradient>
+            <clipPath id="scr"><rect x="6" y="6" width="168" height="348" rx="22"/></clipPath>
+          </defs>
+          <rect x="1" y="1" width="178" height="358" rx="27" fill="#1d1e25"/>
+          <g clip-path="url(#scr)">
+            <rect x="6" y="6" width="168" height="348" fill="url(#sky)"/>
+            <text x="90" y="62" text-anchor="middle" font-size="11" fill="#fff" font-family="sans-serif" opacity=".9">Fr., 11. Dezember</text>
+            <text x="90" y="150" text-anchor="middle" font-size="96" fill="#fff" font-family="tu-sixcaps, sans-serif">08</text>
+            <text x="90" y="240" text-anchor="middle" font-size="96" fill="#fff" font-family="tu-sixcaps, sans-serif">14</text>
+            <g transform="translate(0 24)">
+            <path d="M6 354 L6 268 C18 252 30 240 44 236 C52 214 66 200 80 204 C88 188 104 186 112 200 C124 196 138 204 140 222 C154 226 168 240 174 256 L174 354 Z" fill="#d92a66"/>
+            <circle cx="80" cy="208" r="14" fill="#ff5a8f"/><circle cx="104" cy="200" r="12" fill="#ff7aa5"/><circle cx="60" cy="222" r="12" fill="#ff4f86"/>
+            <circle cx="126" cy="212" r="11" fill="#ff6c9b"/><circle cx="42" cy="240" r="10" fill="#ff86ae"/><circle cx="150" cy="232" r="10" fill="#ff4f86"/>
+            <circle cx="92" cy="226" r="9" fill="#ff9dbd"/><circle cx="138" cy="246" r="8" fill="#ff7aa5"/><circle cx="24" cy="262" r="9" fill="#ff5a8f"/>
+            </g>
+          </g>
+        </svg>
+        <h1>Die Uhr hinter deinem Motiv</h1>
+        <p>Wie der Tiefeneffekt vom iPhone, nur für dein Samsung: Foto wählen, aufs Motiv tippen, Uhr gestalten, fertig.
+          Die Uhr läuft als Live-Hintergrund weiter, das Motiv bleibt immer davor.</p>
+        <ol class="steps">
+          <li><b>Foto wählen</b> – am besten mit einem Motiv vor ruhigem Hintergrund</li>
+          <li><b>Aufs Motiv tippen</b> – die App stellt es automatisch frei</li>
+          <li><b>Uhr gestalten</b> – Schrift, Größe, Farbe, Glas-Effekt</li>
+          <li><b>Als Hintergrund festlegen</b></li>
+        </ol>
+      </div>
+      <div class="actions">
+        <button id="homeEdit" class="primary" hidden>Bearbeiten</button>
+        <button id="homeApply" class="secondary" hidden>Als Hintergrund festlegen</button>
+        <button id="homeNew" class="primary">Foto wählen</button>
+        <p id="homeStatus" class="small center"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Editor -->
+  <section id="editor" class="screen" hidden>
+    <header class="top">
+      <button id="back" class="icon" aria-label="Zurück">‹</button>
+      <div class="title">Gestalten</div>
+      <button id="done" class="primary compact">Fertig</button>
+    </header>
+    <div id="stage" class="stage">
+      <canvas id="preview"></canvas>
+      <div id="hint" class="hint"></div>
+      <div id="busy" class="busy" hidden><div class="spinner"></div><span></span></div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button data-tab="bild" role="tab">Bild</button>
+      <button data-tab="motiv" role="tab">Motiv</button>
+      <button data-tab="uhr" role="tab">Uhr</button>
+    </nav>
+
+    <div class="panel" id="panel-bild" hidden>
+      <p class="small">Im Bild ziehen zum Verschieben, mit zwei Fingern zoomen. Das freigestellte Motiv wandert mit.</p>
+      <label class="row">Zoom <input id="zoom" type="range" min="1" max="4" step="0.01" value="1"></label>
+      <div class="buttons">
+        <button id="fitView" class="secondary">Einpassen</button>
+        <button id="otherPhoto" class="secondary">Anderes Foto</button>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-motiv" hidden>
+      <div class="chips" id="tools">
+        <button data-tool="add">Antippen: dazu</button>
+        <button data-tool="sub">Antippen: weg</button>
+        <button data-tool="paint">Pinsel</button>
+        <button data-tool="erase">Radierer</button>
+      </div>
+      <label class="row" id="brushRow">Pinselgröße <input id="brush" type="range" min="0.01" max="0.12" step="0.002" value="0.04"></label>
+      <label class="row switch">Kanten verfeinern <input id="refine" type="checkbox" checked></label>
+      <div class="buttons">
+        <button id="undo" class="secondary">Rückgängig</button>
+        <button id="clearMask" class="secondary">Motiv löschen</button>
+      </div>
+      <details class="info">
+        <summary>Samsung-Freistellung übernehmen (beste Qualität)</summary>
+        <p>In der Samsung-Galerie das <b>gleiche Foto</b> öffnen, das Motiv <b>lange drücken</b> bis es leuchtet,
+          dann <b>„Als Bild speichern“</b>. Danach hier das gespeicherte Motiv wählen. Die App legt es automatisch passgenau aufs Foto.
+          Oder statt „Speichern“ direkt <b>„Teilen“ → Tiefenuhr</b>.</p>
+        <button id="loadCut" class="secondary">Freigestelltes Motiv wählen</button>
+      </details>
+    </div>
+
+    <div class="panel" id="panel-uhr" hidden>
+      <p class="small">Uhr in der Vorschau ziehen, mit zwei Fingern Größe ändern.</p>
+      <div class="group">
+        <div class="label">Anordnung</div>
+        <div class="chips" data-set="style">
+          <button data-v="stack">Gestapelt</button>
+          <button data-v="line">Eine Zeile</button>
+        </div>
+      </div>
+      <div class="group">
+        <div class="label">Schrift</div>
+        <div class="fonts" id="fonts"></div>
+      </div>
+      <label class="row">Größe <input id="size" type="range" min="0.08" max="0.9" step="0.005"></label>
+      <label class="row" id="gapRow">Zeilenabstand <input id="gap" type="range" min="-0.2" max="0.4" step="0.005"></label>
+      <div class="group">
+        <div class="label">Füllung</div>
+        <div class="chips" data-set="fill">
+          <button data-v="solid">Farbe</button>
+          <button data-v="outline">Kontur</button>
+          <button data-v="glass">Glas</button>
+        </div>
+      </div>
+      <label class="row" id="outlineRow">Konturstärke <input id="outline" type="range" min="0.008" max="0.08" step="0.001"></label>
+      <div class="group">
+        <div class="label">Farbe</div>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <label class="row">Deckkraft <input id="opacity" type="range" min="0.15" max="1" step="0.01"></label>
+      <label class="row switch">Datum <input id="date" type="checkbox"></label>
+      <div class="chips" data-set="datePos" id="datePosRow">
+        <button data-v="above">Datum oben</button>
+        <button data-v="below">Datum unten</button>
+      </div>
+      <label class="row switch">Schatten <input id="shadow" type="checkbox"></label>
+      <div class="group">
+        <div class="label">Uhr zeigen auf</div>
+        <div class="chips" data-set="showOn">
+          <button data-v="both">Sperr- &amp; Startbildschirm</button>
+          <button data-v="lock">Nur Sperrbildschirm</button>
+          <button data-v="home">Nur Startbildschirm</button>
+        </div>
+      </div>
+      <div class="buttons">
+        <button id="centerClock" class="secondary">Waagrecht zentrieren</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Fertig-Fenster -->
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-card">
+      <h2>Gespeichert</h2>
+      <p id="sheetMsg"></p>
+      <button id="apply" class="primary">Als Hintergrund festlegen</button>
+      <p class="small">Im nächsten Fenster „Als Hintergrund festlegen“ antippen und <b>Start- und Sperrbildschirm</b> wählen
+        (oder nur Startbildschirm).</p>
+      <details class="info">
+        <summary>Auf dem Sperrbildschirm ist noch die Samsung-Uhr?</summary>
+        <p>Samsung blendet auf dem Sperrbildschirm immer zusätzlich die eigene Uhr ein, egal welcher Hintergrund.
+          Ausblenden lässt sie sich mit <b>Good Lock → LockStar</b> (kostenlos von Samsung im Galaxy Store).
+          Ohne Good Lock: im Sperrbildschirm-Editor die Samsung-Uhr möglichst klein stellen und die Tiefenuhr tiefer setzen,
+          oder unter „Uhr zeigen auf“ <b>Nur Startbildschirm</b> wählen.</p>
+        <button id="goodlock" class="secondary">Good Lock öffnen</button>
+      </details>
+      <button id="saveCut" class="ghost">Motiv als PNG in der Galerie speichern</button>
+      <button id="closeSheet" class="ghost">Schließen</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+  <input type="file" id="pickPhoto" accept="image/*" hidden>
+  <input type="file" id="pickCut" accept="image/*" hidden>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
