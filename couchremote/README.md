@@ -70,6 +70,15 @@ Cover da, mit Knöpfen für **Spotify, YouTube, Apple Music, Shazam**, Kopieren 
 **Verlauf**. Klappt es nicht (Gerede, sehr leise Musik), gibt es den Knopf „Mit Handy-Mikrofon“, der die Shazam-App
 bzw. die Google-Songsuche auf dem Handy öffnet.
 
+Der PC hört dabei **alle aktiven Ausgabegeräte gleichzeitig** ab (Lautsprecher, Headset, Monitor/TV per HDMI …) und nimmt
+das, auf dem gerade Ton läuft – auch wenn der Browser nicht über das Windows-Standardgerät spielt.
+Kommt **„kein Ton zu hören“**, steht in der Meldung, welche Geräte abgehört wurden und was dort ankam
+(„nur Stille“, „spielt nichts ab“, „Fehler: …“). Häufige Ursachen: Video pausiert, Tab stummgeschaltet, Lautstärke im
+Player auf 0 – oder ein Gerät wird von einem anderen Programm exklusiv belegt (Windows-Sound → Gerät → Eigenschaften →
+Erweitert → „Anwendungen haben alleinige Kontrolle“ ausschalten).
+Zum Nachprüfen gibt es den **Ton-Test**: `CouchRemote-PC.exe --audio-check` (z. B. über Win+R) spielt auf jedem
+Ausgabegerät kurz einen leisen Piepton und zeigt, ob CouchRemote ihn mithört.
+
 ### Intro und Abspann überspringen
 
 - **Ohne Einrichtung:** Knopf „Intro“ springt 85 s vor (einstellbar: 60/85/90/120 s), „Abspann“ geht zur nächsten Folge.
@@ -135,4 +144,8 @@ couchremote/tools/robotest/run.sh                       # Android-Teile in Robol
 
 Die GitHub-Action [`couchremote.yml`](../.github/workflows/couchremote.yml) startet die exe auf echtem Windows (Start, API,
 PIN-Sperre, Suche im Netz) und prüft die Song-Erkennung gegen den echten Shazam-Dienst mit Musik von Kevin MacLeod
-(CC BY 4.0) – „Monkeys Spinning Monkeys“ wird über den ganzen Weg der App nach 4 Sekunden erkannt.
+(CC BY 4.0) – „Monkeys Spinning Monkeys“ wird über den ganzen Weg der App nach 4 Sekunden erkannt. Ein weiterer Lauf
+richtet auf Windows eine **virtuelle Soundkarte** ein, spielt die Musik dort ab und vergleicht das Mithören der exe mit
+einer unabhängigen Gegenprobe (Python `soundcard`): Hört die Gegenprobe Ton, muss CouchRemote den Song erkennen. Auf den
+gehosteten GitHub-Runnern kommt beim Mithören allerdings auch bei der Gegenprobe nur Stille an – dort wird deshalb nur
+geprüft, dass die Meldung alle Geräte und ihren Zustand nennt.

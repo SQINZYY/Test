@@ -31,5 +31,7 @@ t.join()
 
 p = subprocess.Popen([exe, "--play", wav, "--seconds", "5"])
 time.sleep(1.5)
-print("CouchRemote --play spielt Musik: Spitze %.4f" % listen(2))
+peak = listen(2)
+print("CouchRemote --play spielt Musik: Spitze %.4f" % peak)
 p.wait()
+print("REF_PEAK=%.4f" % peak)

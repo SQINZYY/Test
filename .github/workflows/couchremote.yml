@@ -163,6 +163,7 @@ jobs:
           $out = python couchremote/tools/loopback_check.py out\CouchRemote-PC.exe (Join-Path $env:RUNNER_TEMP 'music\a.wav') 2>&1 | Out-String
           echo $out
           echo "::notice title=Gegenprobe soundcard::$(($out -replace "`r", '') -replace "`n", ' | ')"
+          if ($out -match 'REF_PEAK=([0-9.]+)') { "REF_PEAK=$($Matches[1])" >> $env:GITHUB_ENV }
           exit 0
       - name: Musik abspielen und über die App-Schnittstelle erkennen lassen
         shell: pwsh
@@ -186,20 +187,19 @@ jobs:
             echo "::notice title=Lautstärke mit Soundkarte::ok=$($vol.ok) volume=$($vol.state.volume | ConvertTo-Json -Compress)"
             [void](Recognize 'Erkennung ohne Musik')
 
-            # 1) Abspielen wie ein normales Programm (eigener Prozess, WASAPI)
+            # Abspielen wie ein normales Programm (eigener Prozess, WASAPI)
             $player = Start-Process -FilePath out\CouchRemote-PC.exe -ArgumentList '--play',$wav,'--seconds','40' -PassThru -NoNewWindow
             Start-Sleep -Seconds 2
             $rec = Recognize 'Erkennung mit Musik (WASAPI-Player)'
             Stop-Process -Id $player.Id -ErrorAction SilentlyContinue
-            if (-not $rec.ok) { $fail = $true; echo "::error title=Erkennung mit Musik::$($rec.error)" }
+            # Gehostete Windows-Runner geben Loopback-Ton oft gar nicht weiter. Maßstab ist deshalb die Gegenprobe:
+            # Hört sie die Musik, muss CouchRemote sie auch erkennen. Sonst wird nur die Gerätediagnose geprüft.
+            $ref = [double]($env:REF_PEAK ?? '0')
+            if ($rec.ok) { echo "::notice title=Mithören::erkannt über $($rec.device)" }
+            elseif ($ref -gt 0.01) { $fail = $true; echo "::error title=Erkennung mit Musik::Gegenprobe hört Ton (Spitze $ref), CouchRemote nicht: $($rec.error)" }
+            elseif ($rec.error -notmatch 'Abgeh.rt: .*(Stille|nichts|Fehler|Pegel)') { $fail = $true; echo "::error title=Gerätediagnose::Meldung nennt keine Geräte: $($rec.error)" }
+            else { echo "::notice title=Mithören nicht prüfbar::Die Soundkarte des Runners liefert auch der Gegenprobe nur Stille (Spitze $ref). Gerätediagnose geprüft." }
 
-            # 2) Abspielen über die alte Windows-Sound-API (PlaySound)
-            $sp = New-Object System.Media.SoundPlayer $wav
-            $sp.Load(); $sp.PlayLooping()
-            Start-Sleep -Seconds 2
-            $rec2 = Recognize 'Erkennung mit Musik (SoundPlayer)'
-            $sp.Stop()
-            if (-not $rec2.ok) { echo "::warning title=SoundPlayer::$($rec2.error)" }
           } catch {
             $fail = $true
             echo "::error title=Windows mit Ton::$($_.Exception.Message)"
