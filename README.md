@@ -6,6 +6,7 @@ Jedes Projekt hat seinen eigenen Ordner mit Quellcode, Anleitung (`README.md`) u
 |---|---|---|
 | [**Arbeitszeit**](arbeitszeit/) | Arbeitszeiten planen und tatsächliche Zeiten erfassen, 30 min Pause automatisch, 39-Stunden-Woche, Überstundenkonto | [Arbeitszeit.apk](arbeitszeit/release/Arbeitszeit.apk) |
 | [**ClipSaver**](clipsaver/) | Videos (bis 4K) und Bilder von TikTok, YouTube, Instagram, X und über 2000 weiteren Seiten speichern, auch Werbung | [ClipSaver.apk](clipsaver/release/ClipSaver.apk) · [32-Bit](clipsaver/release/ClipSaver-32bit.apk) |
+| [**CouchRemote**](couchremote/) | PC vom Handy fernsteuern: erkennt laufende Videos und Musik, Play/Pause, Spulen, Lautstärke, Song-Erkennung (Shazam), Intro und Abspann überspringen | [CouchRemote.apk](couchremote/release/CouchRemote.apk) · [PC-Programm](couchremote/release/CouchRemote-PC.exe) |
 | [**Dark Fantasy Generator**](darkfantasy/) | Fantasy-Charaktere mit Namen, Klassen, Fähigkeiten, Seltenheiten und Lore – mit Editor und Arena-Spiel | [DarkFantasyGenerator.apk](darkfantasy/release/DarkFantasyGenerator.apk) |
 | [**DarkOS**](darkos/) | Futuristischer Handy-Launcher mit schwarzem Design, Neon-Akzenten, Widgets und eigenen Icons | [DarkOS.apk](darkos/release/DarkOS.apk) |
 | [**Diashow Studio**](diashow/) | Aus Fotos Diashow-Videos (MP4) mit Musik, Collagen, Foto-Editor und GIFs machen | [DiashowStudio.apk](diashow/release/DiashowStudio.apk) |

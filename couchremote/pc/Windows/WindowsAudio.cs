@@ -209,8 +209,6 @@ public sealed class WinKeyboard : IKeyboard
     };
 
     private const ushort VK_SHIFT = 0x10;
-    private const ushort VK_CONTROL = 0x11;
-    private const ushort VK_MENU = 0x12;
 
     public bool Send(string key, int times = 1)
     {
@@ -220,9 +218,9 @@ public sealed class WinKeyboard : IKeyboard
         {
             switch (m)
             {
+                // Nur Umschalt (z. B. Umschalt+N = nächstes Video); Strg/Alt bewusst nicht,
+                // damit übers Netz keine Programm-Kürzel ausgelöst werden können.
                 case "shift": modifiers.Add(VK_SHIFT); break;
-                case "ctrl": modifiers.Add(VK_CONTROL); break;
-                case "alt": modifiers.Add(VK_MENU); break;
                 default: return false;
             }
         }

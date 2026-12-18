@@ -75,7 +75,11 @@ public sealed class RecognitionService
         }
         catch (Exception e)
         {
-            return new RecognitionResult(false, null, "Der PC-Ton kann nicht aufgenommen werden: " + e.Message, 0);
+            // 0x80070490 (E_NOTFOUND): Windows hat gar kein Wiedergabegerät
+            string text = e.HResult == unchecked((int)0x80070490)
+                ? "Am PC ist kein Lautsprecher oder Kopfhörer aktiv – ohne Wiedergabegerät kann CouchRemote nicht mithören."
+                : "Der PC-Ton kann nicht aufgenommen werden (" + e.Message + ").";
+            return new RecognitionResult(false, null, text, 0);
         }
 
         string? lastError = null;
