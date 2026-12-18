@@ -710,11 +710,12 @@
 
   // ================================================================== Intro & Abspann
   function currentProfile() {
-    if (S.editingId) {
-      const p = S.profiles.find(function (x) { return x.id === S.editingId; });
-      if (p) return p;
-    }
-    return S.st && S.st.skip ? S.st.skip.profile : null;
+    // Die Profil-Liste ist nach dem Speichern aktueller als der letzte PC-Zustand
+    const live = S.st && S.st.skip ? S.st.skip.profile : null;
+    const id = S.editingId || (live ? live.id : null);
+    if (!id) return null;
+    const p = S.profiles.find(function (x) { return x.id === id; });
+    return p || (live && live.id === id ? live : null);
   }
 
   function isEditing(el) { return document.activeElement === el; }
@@ -800,6 +801,7 @@
       if (r.status === 200 && r.json.ok) {
         S.editingId = null;
         S.skipFormFor = null;
+        if (r.json.profile) upsertProfile(r.json.profile);
         if (r.json.state) applyState(r.json.state);
         const label = { introStart: 'Intro-Anfang', introEnd: 'Intro-Ende', creditsStart: 'Abspann-Beginn' }[what];
         toast(label + ' gespeichert (' + fmt(pos) + ')');
@@ -810,12 +812,19 @@
     });
   });
 
+  function upsertProfile(p) {
+    const i = S.profiles.findIndex(function (x) { return x.id === p.id; });
+    if (i >= 0) S.profiles[i] = p;
+    else S.profiles.push(p);
+  }
+
   async function saveProfile(p, quiet) {
     const r = await api('POST', '/api/profiles/save', { profile: p });
     if (r.status === 200 && r.json.ok) {
+      if (r.json.profile) upsertProfile(r.json.profile);
       if (!quiet) toast('Gespeichert');
       await loadProfiles();
-      poll();
+      await poll();
       return true;
     }
     toast(r.json.error || 'Konnte nicht speichern');

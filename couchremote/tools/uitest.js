@@ -65,7 +65,7 @@ function startHost(tmp) {
     .then((r) => JSON.parse(r.body.toString() || '{}'));
 
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+  const context = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: Number(process.env.DSF || 1), hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -294,16 +294,21 @@ function startHost(tmp) {
     await sleep(600);
     prof = (await api('GET', '/api/profiles')).profiles[0];
     check(prof.autoSkipIntro === true, 'Automatisch überspringen gespeichert');
+    check(prof.creditsLength > 50 && prof.introEnd > 90, 'Schalter überschreibt keine markierten Zeiten');
     await page.locator('#skIntroEnd').fill('1:40');
     await page.locator('#skSave').click();
     await sleep(600);
     prof = (await api('GET', '/api/profiles')).profiles[0];
     check(prof.introEnd === 100, 'Zeit von Hand geändert: ' + prof.introEnd);
+    await sleep(1200); // auch nach dem nächsten Abruf vom PC
+    check((await page.locator('#skIntroEnd').inputValue()) === '1:40', 'Formular behält gespeicherte Zeit: ' + (await page.locator('#skIntroEnd').inputValue()));
+    await page.waitForFunction(() => !document.getElementById('toast').classList.contains('show'), null, { timeout: 4000 }).catch(() => {});
+    await sleep(300);
+    await shot('09-intro');
     await page.locator('#skIntroEnd').fill('abc');
     await page.locator('#skSave').click();
     check((await toastText()).includes('Minuten'), 'Ungültige Zeit wird abgelehnt');
     check((await page.locator('#profiles .profile').count()) === 1, 'Profil in Liste');
-    await shot('09-intro');
 
     // Auto-Skip: ins Intro springen → PC springt selbst ans Ende
     await page.locator('.tabs [data-tab="remote"]').click();

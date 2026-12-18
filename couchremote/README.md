@@ -7,6 +7,8 @@ und steuert es: abspielen, pausieren, vor- und zurückspulen, an jede Stelle spr
 Dazu gibt es einen Knopf **„Song erkennen“** (auch für Musik in Serien, Filmen und YouTube-Videos) und
 **Intro und Abspann überspringen** – auf Wunsch ganz automatisch.
 
+![Fernbedienung, erkannter Song, Intro-Zeiten einer Serie und Abspann-Knopf](tools/vorschau.png)
+
 | Teil | Datei | Läuft auf |
 |---|---|---|
 | Handy-App | [`release/CouchRemote.apk`](release/CouchRemote.apk) (108 KB) | Android 7 oder neuer |
