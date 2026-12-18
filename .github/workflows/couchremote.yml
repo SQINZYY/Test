@@ -1,0 +1,113 @@
+name: CouchRemote prüfen
+
+# Prüft den PC-Teil auf echtem Windows und die Song-Erkennung gegen den echten Shazam-Dienst.
+# Ergebnisse stehen als Hinweise (Annotations) in der Zusammenfassung des Laufs.
+on:
+  push:
+    paths:
+      - 'couchremote/**'
+      - '.github/workflows/couchremote.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows-Programm
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Tests
+        run: dotnet test couchremote/pc/Tests -v q --nologo
+      - name: exe bauen
+        run: dotnet publish couchremote/pc/Windows/CouchRemote.PC.csproj -c Release -o out --nologo -v q
+      - name: exe starten und abfragen
+        shell: pwsh
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP 'cr'
+          $log = Join-Path $env:RUNNER_TEMP 'cr.log'
+          $p = Start-Process -FilePath out\CouchRemote-PC.exe -ArgumentList '--exit-after','60','--config-dir',$cfg `
+               -RedirectStandardOutput $log -PassThru -NoNewWindow
+          Start-Sleep -Seconds 8
+          $fail = $false
+          try {
+            $pin = (Get-Content (Join-Path $cfg 'config.json') -Raw | ConvertFrom-Json).pin
+            $h = @{ 'X-Pin' = $pin }
+            $hello = Invoke-RestMethod http://127.0.0.1:8765/api/hello
+            echo "::notice title=Windows hello::$($hello | ConvertTo-Json -Compress)"
+            $state = Invoke-RestMethod http://127.0.0.1:8765/api/state -Headers $h
+            echo "::notice title=Windows state::$($state | ConvertTo-Json -Compress -Depth 5)"
+            $ctl = Invoke-RestMethod http://127.0.0.1:8765/api/control -Method Post -Headers $h -ContentType 'application/json' -Body '{"action":"toggle"}'
+            echo "::notice title=Windows toggle::ok=$($ctl.ok) via=$($ctl.via) error=$($ctl.error)"
+            $vol = Invoke-RestMethod http://127.0.0.1:8765/api/control -Method Post -Headers $h -ContentType 'application/json' -Body '{"action":"volumeBy","delta":0}'
+            echo "::notice title=Windows Lautstärke::ok=$($vol.ok) volume=$($vol.state.volume | ConvertTo-Json -Compress)"
+            $rec = Invoke-RestMethod http://127.0.0.1:8765/api/recognize -Method Post -Headers $h -TimeoutSec 40
+            echo "::notice title=Windows Erkennung (ohne Ton)::ok=$($rec.ok) error=$($rec.error) seconds=$($rec.seconds)"
+            try { Invoke-RestMethod http://127.0.0.1:8765/api/state -Headers @{ 'X-Pin' = '0000' } | Out-Null; $fail = $true; echo "::error::Falsche PIN wurde angenommen" }
+            catch { echo "::notice title=Windows PIN::falsche PIN abgelehnt ($($_.Exception.Response.StatusCode))" }
+            $udp = New-Object System.Net.Sockets.UdpClient
+            $udp.Client.ReceiveTimeout = 3000
+            $probe = [Text.Encoding]::UTF8.GetBytes('COUCHREMOTE_DISCOVER')
+            [void]$udp.Send($probe, $probe.Length, '127.0.0.1', 8766)
+            $ep = New-Object System.Net.IPEndPoint([Net.IPAddress]::Any, 0)
+            $reply = [Text.Encoding]::UTF8.GetString($udp.Receive([ref]$ep))
+            echo "::notice title=Windows Suche::$reply"
+          } catch {
+            $fail = $true
+            echo "::error title=Windows::$($_.Exception.Message)"
+          }
+          if ($p.HasExited) { $fail = $true; echo "::error::exe ist abgestürzt (Code $($p.ExitCode))" }
+          Start-Sleep -Seconds 1
+          $text = (Get-Content $log -Raw) -replace "`r", '' -replace "`n", ' | '
+          echo "::notice title=Windows Ausgabe::$text"
+          if ($text -match 'nicht verfügbar') { echo "::warning title=Windows::$($Matches[0]) – siehe Ausgabe" }
+          Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if ($fail) { exit 1 }
+
+  shazam:
+    name: Song-Erkennung (echter Shazam)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Testmusik laden (Kevin MacLeod, CC BY 4.0)
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null || true
+          mkdir -p "$RUNNER_TEMP/music"
+          cd "$RUNNER_TEMP/music"
+          curl -sSfL -o a.mp3 "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Monkeys%20Spinning%20Monkeys.mp3"
+          curl -sSfL -o b.mp3 "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sneaky%20Snitch.mp3"
+          for f in a b; do
+            ffmpeg -loglevel error -ss 40 -t 14 -i $f.mp3 -ac 2 -ar 44100 $f.wav
+          done
+          ls -la
+      - name: DevHost bauen
+        run: dotnet build couchremote/pc/DevHost -c Release -o devhost --nologo -v q
+      - name: Erkennen (Signatur direkt)
+        run: |
+          ok=0
+          for f in a b; do
+            if out=$(dotnet devhost/CouchRemote.DevHost.dll recognize "$RUNNER_TEMP/music/$f.wav" --seconds 10); then
+              ok=$((ok+1))
+              echo "::notice title=Shazam $f::$(echo "$out" | tr -d '\n' | head -c 900)"
+            else
+              echo "::warning title=Shazam $f::nicht erkannt: $(echo "$out" | tr -d '\n' | head -c 400)"
+            fi
+          done
+          [ $ok -gt 0 ] || { echo "::error title=Shazam::Kein Song erkannt"; exit 1; }
+      - name: Erkennen über den PC-Dienst (wie in der App)
+        run: |
+          dotnet devhost/CouchRemote.DevHost.dll serve --config-dir "$RUNNER_TEMP/cr" --port 18765 --discovery-port 18766 \
+            --pin 4711 --no-discovery --audio "$RUNNER_TEMP/music/a.wav" > "$RUNNER_TEMP/host.log" 2>&1 &
+          for i in $(seq 1 30); do grep -q READY "$RUNNER_TEMP/host.log" && break; sleep 1; done
+          res=$(curl -s -X POST -H 'X-Pin: 4711' --max-time 40 http://127.0.0.1:18765/api/recognize)
+          echo "::notice title=Shazam über /api/recognize::$(echo "$res" | head -c 900)"
+          echo "$res" | grep -q '"ok":true' || { echo "::error title=Shazam::/api/recognize ohne Treffer"; exit 1; }

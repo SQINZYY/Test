@@ -1,0 +1,48 @@
+// Robolectric-Test: startet MainActivity und RemoteService auf dem PC (ohne Gerät) gegen einen Schein-PC.
+// Vorher ./couchremote/tools/build.sh ausführen (liefert build/couchremote/classes und base.apk).
+// Aufruf: ./couchremote/tools/robotest/run.sh
+plugins { id 'java' }
+
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2'
+def app = file('../..')              // couchremote/
+def repo = file('../../..')          // Repo-Wurzel
+def out = file("$repo/build/couchremote")
+repositories {
+    maven { url mirror }
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation('org.robolectric:robolectric:4.17') {
+        exclude group: 'androidx.test', module: 'monitor'
+        exclude group: 'androidx.test.espresso'
+    }
+    testImplementation project(':monitor')
+    // wie bei Android-Gradle-Projekten auch zur Laufzeit; Robolectric lädt Android selbst in einer Sandbox
+    testImplementation files("$repo/.build-tools/android-all-34.jar")
+    testImplementation files("$out/classes")
+}
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+
+test {
+    systemProperty 'robolectric.dependency.repo.url', mirror
+    systemProperty 'robolectric.dependency.repo.id', 'central-mirror'
+    testLogging { events 'passed', 'failed'; exceptionFormat 'full'; showStandardStreams = true }
+}
+
+// Pfade zu Manifest, Ressourcen-APK und Assets wie bei einem Android-Gradle-Build
+tasks.register('testConfig') {
+    def cfg = file("$buildDir/generated/testconfig/com/android/tools/test_config.properties")
+    outputs.file cfg
+    doLast {
+        cfg.parentFile.mkdirs()
+        cfg.text = "android_merged_manifest=${app}/app/AndroidManifest.xml\n" +
+                "android_merged_assets=${app}/app/assets\n" +
+                "android_resource_apk=${out}/base.apk\n" +
+                "android_custom_package=de.couchremote.app\n"
+    }
+}
+sourceSets.test.resources.srcDir "$buildDir/generated/testconfig"
+processTestResources.dependsOn testConfig

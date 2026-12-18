@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>CouchRemote</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- ============================== Verbinden ============================== -->
+<div id="connect" class="screen">
+  <div class="connect-head">
+    <img class="logo" src="icon.png" alt="">
+    <h1>CouchRemote</h1>
+    <p class="lead">Steuere Videos und Musik auf deinem PC – bequem vom Sofa aus.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-row">
+      <h2>PCs im WLAN</h2>
+      <button id="btnRescan" class="link-btn">Neu suchen</button>
+    </div>
+    <div id="pcList" class="pc-list"></div>
+    <div id="scanState" class="scan-state"><span class="spinner"></span>Suche nach PCs …</div>
+  </div>
+
+  <div class="card">
+    <h2>Oder Adresse eingeben</h2>
+    <p class="hint">Steht im Fenster von CouchRemote auf dem PC (z.&nbsp;B. 192.168.178.20).</p>
+    <form id="ipForm" class="ip-row">
+      <input id="ipInput" type="text" inputmode="decimal" autocomplete="off" placeholder="IP-Adresse des PCs">
+      <button type="submit" class="btn primary">Verbinden</button>
+    </form>
+  </div>
+
+  <details class="card help">
+    <summary>So richtest du es ein</summary>
+    <ol>
+      <li>Lade <b>CouchRemote-PC.exe</b> auf deinen Windows-PC und starte sie.</li>
+      <li>Fragt Windows nach der Firewall: <b>„Private Netzwerke“</b> erlauben.</li>
+      <li>Handy und PC müssen im <b>selben WLAN</b> sein (Gast-WLAN geht oft nicht).</li>
+      <li>Den PC oben antippen und die <b>PIN</b> aus dem PC-Fenster eingeben.</li>
+    </ol>
+    <p class="hint">Wird der PC nicht gefunden: IP-Adresse aus dem PC-Fenster eintippen. Im PC-Fenster mit der Taste <b>F</b> lässt sich die Firewall auch nachträglich freigeben.</p>
+  </details>
+</div>
+
+<!-- ============================== Hauptansicht ============================== -->
+<div id="main" class="screen hidden">
+  <header class="top">
+    <button id="pcChip" class="chip pc-chip"><span id="dot" class="dot"></span><span id="pcName">PC</span></button>
+    <button id="sessionChip" class="chip session-chip"><span id="sessionApp">–</span><svg class="i caret"><use href="#i-caret"/></svg></button>
+  </header>
+  <div id="offline" class="banner hidden">Verbindung zum PC unterbrochen – verbinde erneut …</div>
+
+  <!-- ---------- Fernbedienung ---------- -->
+  <section id="tab-remote" class="tab active">
+    <div class="art-wrap">
+      <div id="artBlur" class="art-blur"></div>
+      <div id="art" class="art">
+        <img id="artImg" alt="" class="hidden">
+        <div id="artFallback" class="art-fallback"><svg class="i"><use href="#i-video"/></svg></div>
+        <span id="typeBadge" class="badge hidden">Video</span>
+      </div>
+    </div>
+
+    <div class="meta">
+      <h1 id="title">Verbinde …</h1>
+      <p id="subtitle">&nbsp;</p>
+    </div>
+
+    <button id="skipBanner" class="skip-banner hidden">
+      <svg class="i"><use href="#i-skip"/></svg><span id="skipBannerText">Intro überspringen</span>
+    </button>
+
+    <div class="progress" id="progress">
+      <div id="bubble" class="bubble hidden">0:00</div>
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position">
+      <div class="times"><span id="tPos">0:00</span><span id="tDur">0:00</span></div>
+    </div>
+
+    <div class="controls">
+      <button id="btnPrev" class="ctl side" aria-label="Zurück"><svg class="i"><use href="#i-prev"/></svg></button>
+      <button id="btnBack" class="ctl" aria-label="Zurückspulen"><svg class="i"><use href="#i-replay"/></svg><span class="step" id="stepBack">10</span></button>
+      <button id="btnPlay" class="ctl play" aria-label="Abspielen/Pause"><svg class="i" id="playIcon"><use href="#i-play"/></svg></button>
+      <button id="btnFwd" class="ctl" aria-label="Vorspulen"><svg class="i"><use href="#i-forward"/></svg><span class="step" id="stepFwd">10</span></button>
+      <button id="btnNext" class="ctl side" aria-label="Weiter"><svg class="i"><use href="#i-next"/></svg></button>
+    </div>
+
+    <div class="quick" id="quick">
+      <button class="pill" data-seek="-30">−30 s</button>
+      <button class="pill" data-seek="30">+30 s</button>
+      <button class="pill accent" id="btnIntro"><svg class="i"><use href="#i-skip"/></svg>Intro</button>
+      <button class="pill" id="btnCredits"><svg class="i"><use href="#i-next"/></svg>Abspann</button>
+      <button class="pill" id="btnFullscreen"><svg class="i"><use href="#i-fullscreen"/></svg>Vollbild</button>
+    </div>
+
+    <div class="volume">
+      <button id="btnMute" class="icon-btn" aria-label="Stumm"><svg class="i" id="volIcon"><use href="#i-vol"/></svg></button>
+      <input id="vol" type="range" min="0" max="100" value="0" aria-label="Lautstärke">
+      <span id="volPct" class="vol-pct">–</span>
+    </div>
+
+    <button id="btnRecognize" class="recognize">
+      <span class="rec-icon"><svg class="i"><use href="#i-music"/></svg></span>
+      <span class="rec-text"><b>Song erkennen</b><small>Was läuft da gerade am PC?</small></span>
+    </button>
+  </section>
+
+  <!-- ---------- Songs ---------- -->
+  <section id="tab-songs" class="tab">
+    <h2 class="tab-title">Song-Erkennung</h2>
+    <div class="listen-card">
+      <button id="btnListen" class="listen-btn" aria-label="Song erkennen">
+        <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+        <svg class="i"><use href="#i-music"/></svg>
+      </button>
+      <p id="listenText" class="listen-text">Tippen, um zu erkennen, was gerade am PC läuft – auch Musik in Videos, Serien und Filmen.</p>
+    </div>
+    <div class="card-row list-head">
+      <h3>Erkannte Songs</h3>
+      <button id="btnClearHistory" class="link-btn">Leeren</button>
+    </div>
+    <div id="history" class="history"></div>
+  </section>
+
+  <!-- ---------- Intro & Abspann ---------- -->
+  <section id="tab-skip" class="tab">
+    <h2 class="tab-title">Intro &amp; Abspann</h2>
+    <div class="card">
+      <p class="eyebrow">Gerade läuft</p>
+      <p id="skNow" class="sk-now">–</p>
+      <label class="field">
+        <span>Serie / Kanal</span>
+        <input id="skName" type="text" autocomplete="off" placeholder="Name">
+      </label>
+      <label class="field">
+        <span>Gilt für Titel, die das hier enthalten</span>
+        <input id="skMatch" type="text" autocomplete="off" placeholder="Suchtext">
+      </label>
+      <p class="hint">Einmal pro Serie markieren – danach erkennt CouchRemote Intro und Abspann in jeder Folge.</p>
+      <div class="mark-grid">
+        <button class="mark" data-mark="introStart"><b>Intro beginnt</b><small>jetzt · <span class="nowpos">0:00</span></small></button>
+        <button class="mark" data-mark="introEnd"><b>Intro endet</b><small>jetzt · <span class="nowpos">0:00</span></small></button>
+        <button class="mark wide" data-mark="creditsStart"><b>Abspann beginnt</b><small>jetzt · <span class="nowpos">0:00</span></small></button>
+      </div>
+    </div>
+
+    <div id="skProfileCard" class="card hidden">
+      <div class="card-row">
+        <h3 id="skProfileName">Profil</h3>
+        <button id="skDelete" class="link-btn danger">Löschen</button>
+      </div>
+      <div class="times-grid">
+        <label class="field small"><span>Intro von</span><input id="skIntroStart" inputmode="numeric" placeholder="0:00"></label>
+        <label class="field small"><span>Intro bis</span><input id="skIntroEnd" inputmode="numeric" placeholder="–"></label>
+        <label class="field small"><span>Abspann-Länge</span><input id="skCredits" inputmode="numeric" placeholder="–"></label>
+      </div>
+      <label class="toggle"><input type="checkbox" id="skAutoIntro"><span class="sw"></span><span>Intro automatisch überspringen</span></label>
+      <label class="toggle"><input type="checkbox" id="skAutoCredits"><span class="sw"></span><span>Abspann automatisch überspringen</span></label>
+      <div class="seg" id="skCreditsAction">
+        <button data-v="next" class="on">Danach nächste Folge</button>
+        <button data-v="end">Ans Ende springen</button>
+      </div>
+      <button id="skSave" class="btn primary block">Zeiten speichern</button>
+    </div>
+
+    <div class="card">
+      <h3>Ohne gespeicherte Zeiten</h3>
+      <p class="hint">„Intro“ spult um diese Zeit vor:</p>
+      <div class="seg" id="introDefault">
+        <button data-v="60">60 s</button><button data-v="85">85 s</button><button data-v="90">90 s</button><button data-v="120">2 min</button>
+      </div>
+    </div>
+
+    <div class="card-row list-head"><h3>Gespeicherte Serien</h3></div>
+    <div id="profiles" class="profiles"></div>
+  </section>
+
+  <!-- ---------- Mehr ---------- -->
+  <section id="tab-more" class="tab">
+    <h2 class="tab-title">Mehr</h2>
+    <div class="card">
+      <p class="eyebrow">Verbunden mit</p>
+      <p id="moreServer" class="sk-now">–</p>
+      <div class="btn-row">
+        <button id="btnSwitchPc" class="btn">Anderen PC wählen</button>
+        <button id="btnDisconnect" class="btn danger">Trennen</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Tastatur am PC</h3>
+      <p class="hint">Für Player, die sich nicht direkt steuern lassen. Das Player-Fenster muss am PC vorne sein.</p>
+      <div class="keys">
+        <button data-key="f">Vollbild <kbd>F</kbd></button>
+        <button data-key="space">Pause <kbd>Leertaste</kbd></button>
+        <button data-key="esc">Vollbild aus <kbd>Esc</kbd></button>
+        <button data-key="left"><kbd>←</kbd></button>
+        <button data-key="right"><kbd>→</kbd></button>
+        <button data-key="up"><kbd>↑</kbd></button>
+        <button data-key="down"><kbd>↓</kbd></button>
+        <button data-key="m">Ton aus <kbd>M</kbd></button>
+        <button data-key="c">Untertitel <kbd>C</kbd></button>
+        <button data-key="shift+n">Nächstes <kbd>⇧N</kbd></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Einstellungen</h3>
+      <p class="hint">Sprungweite der Spul-Tasten</p>
+      <div class="seg" id="seekStep">
+        <button data-v="5">5 s</button><button data-v="10">10 s</button><button data-v="15">15 s</button><button data-v="30">30 s</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="setVolumeKeys"><span class="sw"></span><span>Lautstärketasten des Handys regeln den PC</span></label>
+      <label class="toggle"><input type="checkbox" id="setNotification"><span class="sw"></span><span>Steuerung in Benachrichtigung &amp; Sperrbildschirm</span></label>
+      <label class="toggle"><input type="checkbox" id="setKeepOn"><span class="sw"></span><span>Bildschirm anlassen, solange die App offen ist</span></label>
+      <label class="toggle"><input type="checkbox" id="setHaptics"><span class="sw"></span><span>Vibration bei Tastendruck</span></label>
+    </div>
+
+    <details class="card help">
+      <summary>Hilfe</summary>
+      <p><b>Welche Player gehen?</b> Alles, was Windows im Lautstärke-Fenster anzeigt: YouTube, Netflix, Prime Video, Disney+, Twitch usw. in Chrome, Edge oder Firefox, außerdem Spotify, Media Player, Filme &amp; TV und viele mehr. VLC 3 hat diese Schnittstelle nicht – dort helfen die Tasten oben und die Medientasten (Play/Pause, Weiter).</p>
+      <p><b>Spulen geht nicht?</b> Manche Seiten erlauben kein direktes Spulen. Dann spult CouchRemote mit den Pfeiltasten (das Fenster muss vorne sein).</p>
+      <p><b>Song-Erkennung</b> hört direkt am PC mit (auch mit Kopfhörern) und fragt Shazam. Nach 4–11 Sekunden steht das Ergebnis da.</p>
+      <p><b>Intro &amp; Abspann:</b> Einmal pro Serie „Intro beginnt“, „Intro endet“ und „Abspann beginnt“ markieren. Mit „automatisch überspringen“ macht der PC das ganz von allein, auch bei gesperrtem Handy.</p>
+    </details>
+    <p id="about" class="about">CouchRemote</p>
+  </section>
+
+  <nav class="tabs">
+    <button data-tab="remote" class="on"><svg class="i"><use href="#i-remote"/></svg><span>Steuerung</span></button>
+    <button data-tab="songs"><svg class="i"><use href="#i-music"/></svg><span>Songs</span></button>
+    <button data-tab="skip"><svg class="i"><use href="#i-skip"/></svg><span>Intro</span></button>
+    <button data-tab="more"><svg class="i"><use href="#i-more"/></svg><span>Mehr</span></button>
+  </nav>
+</div>
+
+<!-- ============================== Blatt (Dialoge) ============================== -->
+<div id="sheet" class="sheet hidden" aria-hidden="true">
+  <div class="sheet-back" id="sheetBack"></div>
+  <div class="sheet-card" id="sheetCard"></div>
+</div>
+<div id="toast" class="toast"></div>
+
+<!-- ============================== Symbole ============================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M7 6h2v12H7zM10.5 12l8.5 6V6z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M15 6h2v12h-2zM5 18l8.5-6L5 6z"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.47 4.47 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.59 3L19 9.59 17.59 8.17 15.17 10.6 12.76 8.17 11.34 9.59 13.76 12l-2.42 2.41 1.42 1.42 2.41-2.42 2.42 2.42L19 14.41z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm6 3.5v7l6-3.5-6-3.5z"/></symbol>
+  <symbol id="i-remote" viewBox="0 0 24 24"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm4 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-2.5 9a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zM12 17.5A1.25 1.25 0 1 0 12 20a1.25 1.25 0 0 0 0-2.5z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7 7 0 0 0-1.62-.94L14.4 2.8a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.52c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.66 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.61.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.52c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.52c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></symbol>
+  <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><path d="M21 2H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7v2H8v2h8v-2h-2v-2h7a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm0 14H3V4h18v12z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+</svg>
+
+<script src="app.js"></script>
+</body>
+</html>
