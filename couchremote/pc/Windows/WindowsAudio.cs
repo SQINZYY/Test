@@ -50,7 +50,7 @@ public sealed class LoopbackCapture : IAudioCapture
             catch (Exception e)
             {
                 lastError = e;
-                onSource(name, e.Message);
+                onSource(name, Friendly(e));
             }
         }
         if (running.Count == 0)
@@ -65,6 +65,17 @@ public sealed class LoopbackCapture : IAudioCapture
     {
         try { return d.FriendlyName; } catch { return "Ausgabegerät"; }
     }
+
+    /// <summary>Windows-Audio-Fehlercodes in verständliche Sätze übersetzen.</summary>
+    internal static string Friendly(Exception e) => unchecked((uint)e.HResult) switch
+    {
+        0x8889000A => "von einem anderen Programm exklusiv belegt",
+        0x88890004 => "Gerät wurde getrennt",
+        0x88890008 => "Tonformat wird nicht unterstützt",
+        0x88890001 => "Gerät nicht bereit",
+        0x80070005 => "Zugriff verweigert",
+        _ => e.Message,
+    };
 
     private static IDisposable StartDevice(MMDevice device, string name, Action<string, float[]> onSamples, Action<string, string?> onSource,
         Action<string, float>? rawPeak)
@@ -91,7 +102,7 @@ public sealed class LoopbackCapture : IAudioCapture
         capture.RecordingStopped += (_, e) =>
         {
             // z. B. Gerät abgesteckt – fürs Protokoll und die Meldung in der App
-            if (e.Exception != null) onSource(name, e.Exception.Message);
+            if (e.Exception != null) onSource(name, Friendly(e.Exception));
         };
         capture.StartRecording();
         return new Stopper(capture);
@@ -148,6 +159,7 @@ public sealed class LoopbackCapture : IAudioCapture
             int o = i * bytesPer;
             samples[i] = bits switch
             {
+                8 => (buffer[o] - 128) / 128f,
                 16 => BitConverter.ToInt16(buffer, o) / 32768f,
                 24 => (buffer[o] | (buffer[o + 1] << 8) | ((sbyte)buffer[o + 2] << 16)) / 8388608f,
                 32 => BitConverter.ToInt32(buffer, o) / 2147483648f,

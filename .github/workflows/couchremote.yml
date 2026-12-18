@@ -154,6 +154,14 @@ jobs:
           $code = $LASTEXITCODE
           echo $out
           echo "::notice title=Ton-Test (Code $code)::$(($out -replace "`r", '') -replace "`n", ' | ')"
+      - name: Gegenprobe mit unabhängigem Mithören (Python soundcard)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          python -m pip install -q soundcard "numpy<2"
+          $out = python couchremote/tools/loopback_check.py out\CouchRemote-PC.exe (Join-Path $env:RUNNER_TEMP 'music\a.wav') 2>&1 | Out-String
+          echo $out
+          echo "::notice title=Gegenprobe soundcard::$(($out -replace "`r", '') -replace "`n", ' | ')"
       - name: Musik abspielen und über die App-Schnittstelle erkennen lassen
         shell: pwsh
         run: |

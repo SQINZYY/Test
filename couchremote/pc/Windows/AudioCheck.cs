@@ -141,7 +141,17 @@ public static class AudioCheck
                 heard = converted.GetValueOrDefault(name) > 0.01f;
             }
             if (played == "Ton abgespielt" && !heard) allHeard = false;
-            Console.WriteLine($"[{index}] {name}{(index == 1 ? " (Standardgerät)" : "")}");
+            string fmt;
+            try
+            {
+                var mf = device.AudioClient.MixFormat;
+                fmt = $"{mf.SampleRate} Hz, {mf.Channels} Kanäle, {mf.BitsPerSample} Bit {mf.Encoding}";
+            }
+            catch (Exception e)
+            {
+                fmt = "Format unbekannt (" + e.Message + ")";
+            }
+            Console.WriteLine($"[{index}] {name}{(index == 1 ? " (Standardgerät)" : "")} – {fmt}");
             Console.WriteLine($"    vorher:    {before}");
             Console.WriteLine($"    {played}: {during} → {(heard ? "GEHÖRT ✓" : "NICHT gehört ✗")}");
         }
