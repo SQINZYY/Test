@@ -7,12 +7,65 @@ using NAudio.Wave;
 
 namespace CouchRemote.PC;
 
-/// <summary>Nimmt auf, was aus den Lautsprechern/Kopfhörern kommt (WASAPI-Loopback) – auch mit Kopfhörern.</summary>
+/// <summary>
+/// Nimmt auf, was aus Lautsprechern und Kopfhörern kommt (WASAPI-Loopback) – und zwar von allen aktiven
+/// Ausgabegeräten gleichzeitig. So klappt es auch, wenn der Browser über ein anderes Gerät als das
+/// Windows-Standardgerät spielt (Headset, Monitor/TV per HDMI, USB-DAC, App-eigene Geräteauswahl).
+/// </summary>
 public sealed class LoopbackCapture : IAudioCapture
 {
-    public IDisposable Start(Action<float[]> onSamples16kMono)
+    public IDisposable Start(Action<string, float[]> onSamples16kMono, Action<string, string?> onSource)
     {
-        var capture = new WasapiLoopbackCapture();
+        var enumerator = new MMDeviceEnumerator();
+        var devices = new List<MMDevice>();
+        string? defaultId = null;
+        try { defaultId = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia).ID; } catch { }
+        foreach (var d in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+        {
+            // Standardgerät zuerst (gewinnt bei Gleichstand)
+            if (d.ID == defaultId) devices.Insert(0, d);
+            else devices.Add(d);
+        }
+        if (devices.Count == 0)
+        {
+            enumerator.Dispose();
+            throw new COMException("Kein aktives Wiedergabegerät", unchecked((int)0x80070490));
+        }
+
+        var running = new List<IDisposable>();
+        var names = new HashSet<string>();
+        Exception? lastError = null;
+        foreach (var device in devices)
+        {
+            string name = Name(device);
+            for (int n = 2; !names.Add(name); n++) name = Name(device) + " #" + n;
+            try
+            {
+                running.Add(StartDevice(device, name, onSamples16kMono, onSource));
+                onSource(name, null);
+            }
+            catch (Exception e)
+            {
+                lastError = e;
+                onSource(name, e.Message);
+            }
+        }
+        if (running.Count == 0)
+        {
+            enumerator.Dispose();
+            throw lastError ?? new COMException("Kein aktives Wiedergabegerät", unchecked((int)0x80070490));
+        }
+        return new StopAll(running, enumerator);
+    }
+
+    private static string Name(MMDevice d)
+    {
+        try { return d.FriendlyName; } catch { return "Ausgabegerät"; }
+    }
+
+    private static IDisposable StartDevice(MMDevice device, string name, Action<string, float[]> onSamples, Action<string, string?> onSource)
+    {
+        var capture = new WasapiLoopbackCapture(device);
         var format = capture.WaveFormat;
         var resampler = new StreamingResampler(format.SampleRate, 16000);
         capture.DataAvailable += (_, e) =>
@@ -23,15 +76,47 @@ public sealed class LoopbackCapture : IAudioCapture
                 var interleaved = ToFloat(e.Buffer, e.BytesRecorded, format);
                 var mono = AudioUtil.ToMono(interleaved, format.Channels);
                 var out16 = resampler.Process(mono);
-                if (out16.Length > 0) onSamples16kMono(out16);
+                if (out16.Length > 0) onSamples(name, out16);
             }
             catch
             {
                 // Einzelne kaputte Pakete ignorieren
             }
         };
+        capture.RecordingStopped += (_, e) =>
+        {
+            // z. B. Gerät abgesteckt – fürs Protokoll und die Meldung in der App
+            if (e.Exception != null) onSource(name, e.Exception.Message);
+        };
         capture.StartRecording();
         return new Stopper(capture);
+    }
+
+    private sealed class StopAll : IDisposable
+    {
+        private readonly List<IDisposable> _parts;
+        private readonly MMDeviceEnumerator _enumerator;
+        private int _done;
+
+        public StopAll(List<IDisposable> parts, MMDeviceEnumerator enumerator)
+        {
+            _parts = parts;
+            _enumerator = enumerator;
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) == 1) return;
+            foreach (var p in _parts)
+            {
+                try { p.Dispose(); } catch { }
+            }
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(1000).ConfigureAwait(false);
+                try { _enumerator.Dispose(); } catch { }
+            });
+        }
     }
 
     private static bool IsFloat(WaveFormat f)

@@ -466,3 +466,53 @@ public sealed class ApiTests : IDisposable
         try { Directory.Delete(_dir, true); } catch { }
     }
 }
+
+public sealed class RecognitionTests
+{
+    private static float[] Tone(float amp) =>
+        Enumerable.Range(0, 16000 * 3).Select(i => amp * MathF.Sin(2 * MathF.PI * 880 * i / 16000f) * ((i / 4000) % 2)).ToArray();
+
+    private static RecognitionService Service(IAudioCapture capture) =>
+        new(capture, (sig, ct) => Task.FromResult<RecognizedSong?>(sig.PeakCount > 0 ? FakeSongs.Demo() : null));
+
+    [Fact]
+    public async Task TakesTheOutputDeviceThatActuallyPlays()
+    {
+        // Standardgerät still, Ton läuft übers Headset, ein drittes Gerät lässt sich nicht öffnen
+        var capture = new MultiAudioCapture(
+            new FileAudioCapture(new float[16000], "Lautsprecher (Realtek)"),
+            new BrokenAudioCapture("HDMI-Monitor", "Gerät wird exklusiv verwendet"),
+            new FileAudioCapture(Tone(0.4f), "Kopfhörer (USB)"));
+        var result = await Service(capture).RecognizeAsync(CancellationToken.None);
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal("Kopfhörer (USB)", result.Device);
+        Assert.Equal("Sommerregen", result.Song!.Title);
+    }
+
+    [Fact]
+    public async Task SilenceMessageNamesEveryDevice()
+    {
+        var capture = new MultiAudioCapture(
+            new FileAudioCapture(new float[16000], "Lautsprecher (Realtek)"),
+            new BrokenAudioCapture("HDMI-Monitor", "Gerät wird exklusiv verwendet"));
+        var result = await Service(capture).RecognizeAsync(CancellationToken.None);
+        Assert.False(result.Ok);
+        Assert.Contains("kein Ton", result.Error);
+        Assert.Contains("Lautsprecher (Realtek) – nur Stille", result.Error);
+        Assert.Contains("HDMI-Monitor – Fehler: Gerät wird exklusiv verwendet", result.Error);
+    }
+
+    private sealed class NoDevice : IAudioCapture
+    {
+        public IDisposable Start(Action<string, float[]> a, Action<string, string?> b) =>
+            throw new System.Runtime.InteropServices.COMException("not found", unchecked((int)0x80070490));
+    }
+
+    [Fact]
+    public async Task NoOutputDeviceGivesClearMessage()
+    {
+        var result = await Service(new NoDevice()).RecognizeAsync(CancellationToken.None);
+        Assert.False(result.Ok);
+        Assert.Contains("kein Lautsprecher oder Kopfhörer aktiv", result.Error);
+    }
+}

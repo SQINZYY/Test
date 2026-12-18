@@ -190,11 +190,17 @@ public sealed class FakeKeyboard : IKeyboard
 public sealed class FileAudioCapture : IAudioCapture
 {
     private readonly float[] _samples;
+    private readonly string _name;
 
-    public FileAudioCapture(float[] samples16kMono) => _samples = samples16kMono;
-
-    public IDisposable Start(Action<float[]> onSamples16kMono)
+    public FileAudioCapture(float[] samples16kMono, string name = "Testdatei")
     {
+        _samples = samples16kMono;
+        _name = name;
+    }
+
+    public IDisposable Start(Action<string, float[]> onSamples16kMono, Action<string, string?> onSource)
+    {
+        onSource(_name, null);
         var cts = new CancellationTokenSource();
         _ = Task.Run(async () =>
         {
@@ -205,11 +211,39 @@ public sealed class FileAudioCapture : IAudioCapture
                 var part = new float[chunk];
                 for (int i = 0; i < chunk; i++) part[i] = _samples[(pos + i) % _samples.Length];
                 pos = (pos + chunk) % _samples.Length;
-                onSamples16kMono(part);
+                onSamples16kMono(_name, part);
                 try { await Task.Delay(100, cts.Token); } catch { return; }
             }
         });
         return cts;
+    }
+}
+
+/// <summary>Mehrere "Ausgabegeräte" gleichzeitig – wie der Windows-Mitschnitt aller aktiven Geräte.</summary>
+public sealed class MultiAudioCapture : IAudioCapture
+{
+    private readonly IAudioCapture[] _parts;
+    public MultiAudioCapture(params IAudioCapture[] parts) => _parts = parts;
+
+    public IDisposable Start(Action<string, float[]> onSamples16kMono, Action<string, string?> onSource)
+    {
+        var running = _parts.Select(p => p.Start(onSamples16kMono, onSource)).ToList();
+        return new Stopper(running);
+    }
+
+    private sealed class Stopper(List<IDisposable> parts) : IDisposable
+    {
+        public void Dispose() { foreach (var p in parts) p.Dispose(); }
+    }
+}
+
+/// <summary>Ein Gerät, das sich nicht öffnen lässt (z. B. exklusiv belegt).</summary>
+public sealed class BrokenAudioCapture(string name, string error) : IAudioCapture
+{
+    public IDisposable Start(Action<string, float[]> onSamples16kMono, Action<string, string?> onSource)
+    {
+        onSource(name, error);
+        return new CancellationTokenSource();
     }
 }
 

@@ -14,7 +14,7 @@ namespace CouchRemote.Core;
 /// </summary>
 public sealed class RemoteHost : IDisposable
 {
-    public const string Version = "1.0.0";
+    public const string Version = "1.0.1";
 
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly AppConfig _cfg;
@@ -519,7 +519,7 @@ public sealed class RemoteHost : IDisposable
         }
         _lastRecognition = result;
         if (result.Ok && result.Song != null)
-            _log($"Erkannt: {result.Song.Artist} – {result.Song.Title}");
+            _log($"Erkannt: {result.Song.Artist} – {result.Song.Title}" + (result.Device != null ? $" (Ton von: {result.Device})" : ""));
         else
             _log("Nicht erkannt: " + result.Error);
         var json = new JsonObject
@@ -527,6 +527,7 @@ public sealed class RemoteHost : IDisposable
             ["ok"] = result.Ok,
             ["error"] = result.Error,
             ["seconds"] = Math.Round(result.SecondsListened, 1),
+            ["device"] = result.Device,
         };
         if (result.Song != null) json["song"] = JsonSerializer.SerializeToNode(result.Song, JsonOpts);
         return json;

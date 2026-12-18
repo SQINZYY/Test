@@ -47,7 +47,7 @@ jobs:
             $vol = Invoke-RestMethod http://127.0.0.1:8765/api/control -Method Post -Headers $h -ContentType 'application/json' -Body '{"action":"volumeBy","delta":0}'
             echo "::notice title=Windows Lautstärke::ok=$($vol.ok) volume=$($vol.state.volume | ConvertTo-Json -Compress)"
             $rec = Invoke-RestMethod http://127.0.0.1:8765/api/recognize -Method Post -Headers $h -TimeoutSec 40
-            echo "::notice title=Windows Erkennung (ohne Ton)::ok=$($rec.ok) error=$($rec.error) seconds=$($rec.seconds)"
+            echo "::notice title=Windows Erkennung (ohne Soundkarte)::ok=$($rec.ok) error=$($rec.error) seconds=$($rec.seconds)"
             try { Invoke-RestMethod http://127.0.0.1:8765/api/state -Headers @{ 'X-Pin' = '0000' } | Out-Null; $fail = $true; echo "::error::Falsche PIN wurde angenommen" }
             catch { echo "::notice title=Windows PIN::falsche PIN abgelehnt ($($_.Exception.Response.StatusCode))" }
             $udp = New-Object System.Net.Sockets.UdpClient
@@ -69,15 +69,11 @@ jobs:
           Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
           if ($fail) { exit 1 }
 
-  shazam:
-    name: Song-Erkennung (echter Shazam)
+  musik:
+    name: Testmusik vorbereiten
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: '8.0.x'
       - name: Testmusik laden (Kevin MacLeod, CC BY 4.0)
         run: |
           sudo apt-get install -y -qq ffmpeg > /dev/null || true
@@ -89,6 +85,26 @@ jobs:
             ffmpeg -loglevel error -ss 40 -t 14 -i $f.mp3 -ac 2 -ar 44100 $f.wav
           done
           ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musik
+          path: ${{ runner.temp }}/music/*.wav
+          retention-days: 1
+
+  shazam:
+    name: Song-Erkennung (echter Shazam)
+    needs: musik
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: musik
+          path: ${{ runner.temp }}/music
       - name: DevHost bauen
         run: dotnet build couchremote/pc/DevHost -c Release -o devhost --nologo -v q
       - name: Erkennen (Signatur direkt)
@@ -111,3 +127,56 @@ jobs:
           res=$(curl -s -X POST -H 'X-Pin: 4711' --max-time 40 http://127.0.0.1:18765/api/recognize)
           echo "::notice title=Shazam über /api/recognize::$(echo "$res" | head -c 900)"
           echo "$res" | grep -q '"ok":true' || { echo "::error title=Shazam::/api/recognize ohne Treffer"; exit 1; }
+
+  windows-ton:
+    name: Windows mit Soundkarte (Mithören + Shazam)
+    needs: musik
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: Virtuelle Soundkarte einrichten
+        uses: LABSN/sound-ci-helpers@v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: musik
+          path: ${{ runner.temp }}/music
+      - name: exe bauen
+        run: dotnet publish couchremote/pc/Windows/CouchRemote.PC.csproj -c Release -o out --nologo -v q
+      - name: Musik abspielen und am Handy-Endpunkt erkennen lassen
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_SoundDevice | ForEach-Object { echo "::notice title=Soundkarte::$($_.Name) ($($_.Status))" }
+          $cfg = Join-Path $env:RUNNER_TEMP 'cr'
+          $log = Join-Path $env:RUNNER_TEMP 'cr.log'
+          $p = Start-Process -FilePath out\CouchRemote-PC.exe -ArgumentList '--exit-after','90','--config-dir',$cfg `
+               -RedirectStandardOutput $log -PassThru -NoNewWindow
+          Start-Sleep -Seconds 8
+          $fail = $false
+          $player = New-Object System.Media.SoundPlayer (Join-Path $env:RUNNER_TEMP 'music\a.wav')
+          try {
+            $pin = (Get-Content (Join-Path $cfg 'config.json') -Raw | ConvertFrom-Json).pin
+            $h = @{ 'X-Pin' = $pin }
+            $vol = Invoke-RestMethod http://127.0.0.1:8765/api/control -Method Post -Headers $h -ContentType 'application/json' -Body '{"action":"volumeBy","delta":0}'
+            echo "::notice title=Lautstärke mit Soundkarte::ok=$($vol.ok) volume=$($vol.state.volume | ConvertTo-Json -Compress)"
+            $player.Load()
+            $player.PlayLooping()
+            Start-Sleep -Seconds 2
+            $rec = Invoke-RestMethod http://127.0.0.1:8765/api/recognize -Method Post -Headers $h -TimeoutSec 45
+            echo "::notice title=Erkennung mit Ton::ok=$($rec.ok) song=$($rec.song.artist) – $($rec.song.title) device=$($rec.device) seconds=$($rec.seconds) error=$($rec.error)"
+            if (-not $rec.ok) { $fail = $true; echo "::error title=Erkennung mit Ton::$($rec.error)" }
+          } catch {
+            $fail = $true
+            echo "::error title=Windows mit Ton::$($_.Exception.Message)"
+          } finally {
+            $player.Stop()
+          }
+          if ($p.HasExited) { $fail = $true; echo "::error::exe ist abgestürzt (Code $($p.ExitCode))" }
+          Start-Sleep -Seconds 1
+          $text = (Get-Content $log -Raw) -replace "`r", '' -replace "`n", ' | '
+          echo "::notice title=Windows Ausgabe::$text"
+          Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if ($fail) { exit 1 }
