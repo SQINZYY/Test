@@ -146,33 +146,53 @@ jobs:
           path: ${{ runner.temp }}/music
       - name: exe bauen
         run: dotnet publish couchremote/pc/Windows/CouchRemote.PC.csproj -c Release -o out --nologo -v q
-      - name: Musik abspielen und am Handy-Endpunkt erkennen lassen
+      - name: Ton-Test (abspielen und mithören)
         shell: pwsh
         run: |
           Get-CimInstance Win32_SoundDevice | ForEach-Object { echo "::notice title=Soundkarte::$($_.Name) ($($_.Status))" }
+          $out = & out\CouchRemote-PC.exe --audio-check --exit-after 1 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          echo $out
+          echo "::notice title=Ton-Test (Code $code)::$(($out -replace "`r", '') -replace "`n", ' | ')"
+      - name: Musik abspielen und über die App-Schnittstelle erkennen lassen
+        shell: pwsh
+        run: |
           $cfg = Join-Path $env:RUNNER_TEMP 'cr'
           $log = Join-Path $env:RUNNER_TEMP 'cr.log'
-          $p = Start-Process -FilePath out\CouchRemote-PC.exe -ArgumentList '--exit-after','90','--config-dir',$cfg `
+          $wav = Join-Path $env:RUNNER_TEMP 'music\a.wav'
+          $p = Start-Process -FilePath out\CouchRemote-PC.exe -ArgumentList '--exit-after','150','--config-dir',$cfg `
                -RedirectStandardOutput $log -PassThru -NoNewWindow
           Start-Sleep -Seconds 8
           $fail = $false
-          $player = New-Object System.Media.SoundPlayer (Join-Path $env:RUNNER_TEMP 'music\a.wav')
+          $pin = (Get-Content (Join-Path $cfg 'config.json') -Raw | ConvertFrom-Json).pin
+          $h = @{ 'X-Pin' = $pin }
+          function Recognize($title) {
+            $rec = Invoke-RestMethod http://127.0.0.1:8765/api/recognize -Method Post -Headers $h -TimeoutSec 45
+            echo "::notice title=$title::ok=$($rec.ok) song=$($rec.song.artist) – $($rec.song.title) device=$($rec.device) seconds=$($rec.seconds) error=$($rec.error)"
+            return $rec
+          }
           try {
-            $pin = (Get-Content (Join-Path $cfg 'config.json') -Raw | ConvertFrom-Json).pin
-            $h = @{ 'X-Pin' = $pin }
             $vol = Invoke-RestMethod http://127.0.0.1:8765/api/control -Method Post -Headers $h -ContentType 'application/json' -Body '{"action":"volumeBy","delta":0}'
             echo "::notice title=Lautstärke mit Soundkarte::ok=$($vol.ok) volume=$($vol.state.volume | ConvertTo-Json -Compress)"
-            $player.Load()
-            $player.PlayLooping()
+            [void](Recognize 'Erkennung ohne Musik')
+
+            # 1) Abspielen wie ein normales Programm (eigener Prozess, WASAPI)
+            $player = Start-Process -FilePath out\CouchRemote-PC.exe -ArgumentList '--play',$wav,'--seconds','40' -PassThru -NoNewWindow
             Start-Sleep -Seconds 2
-            $rec = Invoke-RestMethod http://127.0.0.1:8765/api/recognize -Method Post -Headers $h -TimeoutSec 45
-            echo "::notice title=Erkennung mit Ton::ok=$($rec.ok) song=$($rec.song.artist) – $($rec.song.title) device=$($rec.device) seconds=$($rec.seconds) error=$($rec.error)"
-            if (-not $rec.ok) { $fail = $true; echo "::error title=Erkennung mit Ton::$($rec.error)" }
+            $rec = Recognize 'Erkennung mit Musik (WASAPI-Player)'
+            Stop-Process -Id $player.Id -ErrorAction SilentlyContinue
+            if (-not $rec.ok) { $fail = $true; echo "::error title=Erkennung mit Musik::$($rec.error)" }
+
+            # 2) Abspielen über die alte Windows-Sound-API (PlaySound)
+            $sp = New-Object System.Media.SoundPlayer $wav
+            $sp.Load(); $sp.PlayLooping()
+            Start-Sleep -Seconds 2
+            $rec2 = Recognize 'Erkennung mit Musik (SoundPlayer)'
+            $sp.Stop()
+            if (-not $rec2.ok) { echo "::warning title=SoundPlayer::$($rec2.error)" }
           } catch {
             $fail = $true
             echo "::error title=Windows mit Ton::$($_.Exception.Message)"
-          } finally {
-            $player.Stop()
           }
           if ($p.HasExited) { $fail = $true; echo "::error::exe ist abgestürzt (Code $($p.ExitCode))" }
           Start-Sleep -Seconds 1

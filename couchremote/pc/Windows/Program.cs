@@ -13,6 +13,8 @@ using Microsoft.Win32;
 // Aufruf:  CouchRemote-PC.exe                 normal (Konsolenfenster mit PIN und Adresse)
 //          CouchRemote-PC.exe --minimized     minimiert starten (für den Autostart)
 //          CouchRemote-PC.exe --exit-after 60 nach 60 s beenden (für Tests)
+//          CouchRemote-PC.exe --audio-check   Ton-Test: hört CouchRemote, was die Lautsprecher spielen?
+//          CouchRemote-PC.exe --play x.wav    WAV in Schleife abspielen (für Tests, --seconds N, --device Name)
 
 Console.OutputEncoding = Encoding.UTF8;
 try { Console.Title = "CouchRemote"; } catch { }
@@ -21,6 +23,25 @@ int exitAfter = 0;
 for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--exit-after") int.TryParse(args[i + 1], out exitAfter);
 string? configDirArg = null;
 for (int i = 0; i < args.Length - 1; i++) if (args[i] == "--config-dir") configDirArg = args[i + 1];
+
+string? Arg(string name)
+{
+    for (int i = 0; i < args.Length - 1; i++) if (args[i] == name) return args[i + 1];
+    return null;
+}
+
+if (args.Contains("--audio-check"))
+{
+    int code = await AudioCheck.RunAsync();
+    if (exitAfter == 0 && !Console.IsInputRedirected && !Console.IsOutputRedirected)
+    {
+        Console.WriteLine("Taste drücken zum Beenden …");
+        Console.ReadKey(true);
+    }
+    return code;
+}
+if (Arg("--play") is { } playFile)
+    return await AudioCheck.PlayFileAsync(playFile, int.TryParse(Arg("--seconds"), out var sec) ? sec : 30, Arg("--device"));
 
 using var mutex = new Mutex(true, @"Local\CouchRemote.PC", out bool firstInstance);
 if (!firstInstance)

@@ -14,6 +14,9 @@ namespace CouchRemote.PC;
 /// </summary>
 public sealed class LoopbackCapture : IAudioCapture
 {
+    /// <summary>Für den Ton-Test: Spitzenpegel jedes Pakets direkt von Windows, vor der Umwandlung.</summary>
+    public Action<string, float>? RawPeak { get; set; }
+
     public IDisposable Start(Action<string, float[]> onSamples16kMono, Action<string, string?> onSource)
     {
         var enumerator = new MMDeviceEnumerator();
@@ -41,7 +44,7 @@ public sealed class LoopbackCapture : IAudioCapture
             for (int n = 2; !names.Add(name); n++) name = Name(device) + " #" + n;
             try
             {
-                running.Add(StartDevice(device, name, onSamples16kMono, onSource));
+                running.Add(StartDevice(device, name, onSamples16kMono, onSource, RawPeak));
                 onSource(name, null);
             }
             catch (Exception e)
@@ -63,7 +66,8 @@ public sealed class LoopbackCapture : IAudioCapture
         try { return d.FriendlyName; } catch { return "Ausgabegerät"; }
     }
 
-    private static IDisposable StartDevice(MMDevice device, string name, Action<string, float[]> onSamples, Action<string, string?> onSource)
+    private static IDisposable StartDevice(MMDevice device, string name, Action<string, float[]> onSamples, Action<string, string?> onSource,
+        Action<string, float>? rawPeak)
     {
         var capture = new WasapiLoopbackCapture(device);
         var format = capture.WaveFormat;
@@ -74,6 +78,7 @@ public sealed class LoopbackCapture : IAudioCapture
             try
             {
                 var interleaved = ToFloat(e.Buffer, e.BytesRecorded, format);
+                rawPeak?.Invoke(name, AudioUtil.Peak(interleaved));
                 var mono = AudioUtil.ToMono(interleaved, format.Channels);
                 var out16 = resampler.Process(mono);
                 if (out16.Length > 0) onSamples(name, out16);
