@@ -125,7 +125,7 @@ function startHost(tmp) {
       setServer: (h, p, pin, name, id) => { serverJson = JSON.stringify({ host: h, port: p, pin: pin, name: name, id: id }); localStorage.setItem('shim.server', serverJson); call('setServer', [h, p, pin, name, id]); },
       clearServer: () => { serverJson = '{}'; localStorage.removeItem('shim.server'); call('clearServer', []); },
       thumbUrl: (id) => '/pc/thumb?id=' + encodeURIComponent(id),
-      getSettings: () => JSON.stringify({ volumeKeys: true, notification: true, keepScreenOn: false, version: '1.0.0' }),
+      getSettings: () => JSON.stringify({ volumeKeys: true, notification: false, keepScreenOn: false, version: '1.0.0' }),
       setSetting: rec('setSetting'), openUrl: rec('openUrl'), openShazam: rec('openShazam'), copy: rec('copy'),
       share: rec('share'), toast: rec('toast'), vibrate: rec('vibrate'),
     };

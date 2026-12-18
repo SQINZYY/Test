@@ -95,11 +95,6 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl(START);
 
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                && client.getBool("notification", true) && !client.getBool("askedNotify", false)) {
-            client.setBool("askedNotify", true);
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-        }
         syncService();
     }
 
@@ -125,7 +120,7 @@ public class MainActivity extends Activity {
     /** Startet oder beendet die Steuerung in Benachrichtigung/Sperrbildschirm. */
     private void syncService() {
         Intent i = new Intent(this, RemoteService.class);
-        if (client.hasServer() && client.getBool("notification", true)) {
+        if (client.hasServer() && client.notificationEnabled()) {
             i.setAction(RemoteService.ACTION_START);
             try {
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
@@ -337,7 +332,7 @@ public class MainActivity extends Activity {
             JSONObject o = new JSONObject();
             try {
                 o.put("volumeKeys", client.getBool("volumeKeys", true));
-                o.put("notification", client.getBool("notification", true));
+                o.put("notification", client.notificationEnabled());
                 o.put("keepScreenOn", client.getBool("keepScreenOn", false));
                 o.put("version", BuildInfo.version(MainActivity.this));
             } catch (Exception ignored) {

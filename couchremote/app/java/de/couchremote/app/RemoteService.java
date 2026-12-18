@@ -145,7 +145,7 @@ public class RemoteService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? ACTION_START : intent.getAction();
-        if (ACTION_STOP.equals(action) || !client.hasServer()) {
+        if (ACTION_STOP.equals(action) || !client.hasServer() || !client.notificationEnabled()) {
             // Auch beim Beenden kurz in den Vordergrund, sonst beschwert sich Android über startForegroundService
             goForeground();
             stopEverything();

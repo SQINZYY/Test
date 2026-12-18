@@ -8,8 +8,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"   # couchremote/
 REPO="$(cd "$ROOT/.." && pwd)"             # Repo-Wurzel (gemeinsame Werkzeuge in tools/ und .build-tools/)
 TOOLS="$REPO/.build-tools"
 OUT="$REPO/build/couchremote"
-VERSION_CODE="${VERSION_CODE:-1}"
-VERSION_NAME="${VERSION_NAME:-1.0.0}"
+VERSION_CODE="${VERSION_CODE:-2}"
+VERSION_NAME="${VERSION_NAME:-1.0.1}"
 MAVEN="https://repo1.maven.org/maven2"
 
 fetch() { # url ziel

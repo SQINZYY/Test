@@ -28,7 +28,6 @@ Dazu gibt es einen Knopf **„Song erkennen“** (auch für Musik in Serien, Fil
 1. `CouchRemote.apk` aufs Handy laden und öffnen. Wenn Android fragt: „Unbekannte Apps installieren“ erlauben;
    warnt Play Protect: „Trotzdem installieren“.
 2. Handy und PC müssen im **selben WLAN** sein. Die App sucht den PC von selbst – antippen, PIN eingeben, fertig.
-3. Erlaube die Benachrichtigungen, dann gibt es die Steuerung auch auf dem Sperrbildschirm.
 
 Im PC-Fenster gibt es außerdem diese Tasten: **[A]** Autostart mit Windows an/aus (startet dann minimiert),
 **[F]** Firewall nachträglich freigeben, **[P]** neue PIN, **[I]** Adresse und PIN erneut anzeigen, **[Q]** beenden.
@@ -52,8 +51,8 @@ Im PC-Fenster gibt es außerdem diese Tasten: **[A]** Autostart mit Windows an/a
   (abschaltbar).
 - Laufen mehrere Sachen gleichzeitig (z. B. Netflix und Spotify), oben rechts antippen und auswählen – oder „Automatisch“:
   dann wird gesteuert, was gerade spielt.
-- **Benachrichtigung und Sperrbildschirm:** Play/Pause, Spulen und Weiter, mit Titel und Bild – auch über Bluetooth-Kopfhörer
-  und Smartwatch. Die Lautstärketasten steuern dort ebenfalls den PC.
+- **Benachrichtigung und Sperrbildschirm** (aus, einschalten unter „Mehr“): Play/Pause, Spulen und Weiter, mit Titel und
+  Bild – auch über Bluetooth-Kopfhörer und Smartwatch. Die Lautstärketasten steuern dort ebenfalls den PC.
 - **Tastatur am PC** (Reiter „Mehr“): Vollbild (F), Leertaste, Esc, Pfeiltasten, Ton aus, Untertitel, Nächstes (⇧N) –
   für Player, die sich nicht direkt steuern lassen. „Vollbild“ gibt es auch direkt auf der Fernbedienung.
 

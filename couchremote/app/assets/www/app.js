@@ -52,7 +52,7 @@
     editingId: null,
     skipFormFor: null,
   };
-  const native = Object.assign({ volumeKeys: true, notification: true, keepScreenOn: false, version: '' }, parse(B.getSettings()) || {});
+  const native = Object.assign({ volumeKeys: true, notification: false, keepScreenOn: false, version: '' }, parse(B.getSettings()) || {});
 
   function savePrefs() { LS.setItem('cr.prefs', JSON.stringify(S.prefs)); }
   function savedPins() { return parse(LS.getItem('cr.pins')) || {}; }

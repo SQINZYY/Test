@@ -121,6 +121,11 @@ public final class PcClient {
         return o;
     }
 
+    /** Steuerung in Benachrichtigung und Sperrbildschirm – nur, wenn man sie unter „Mehr“ einschaltet. */
+    public boolean notificationEnabled() {
+        return getBool("notification", false);
+    }
+
     public boolean getBool(String key, boolean def) {
         return prefs.getBoolean(key, def);
     }

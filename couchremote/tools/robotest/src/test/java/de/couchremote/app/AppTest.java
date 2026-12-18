@@ -232,7 +232,8 @@ public class AppTest {
         assertEquals(null, shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
         JSONObject settings = new JSONObject((String) call(u.bridge, "getSettings"));
         assertTrue(settings.getBoolean("volumeKeys"));
-        assertEquals("1.0.0", settings.getString("version"));
+        assertTrue(settings.getString("version").matches("\\d+\\.\\d+\\.\\d+"));
+        assertFalse("Sperrbildschirm-Steuerung ist standardmäßig aus", settings.getBoolean("notification"));
         u.controller.pause().stop().destroy();
     }
 
@@ -249,12 +250,17 @@ public class AppTest {
         js = waitForJs(u.shadow, "__cb(3,");
         assertTrue(js, js.contains("__cb(3,200") && js.contains("Test-PC") && js.contains("127.0.0.1"));
 
-        // Speichern → Dienst für Benachrichtigung startet
+        // Speichern → ohne eingeschaltete Sperrbildschirm-Steuerung kein Dienst
         call(u.bridge, "setServer", "127.0.0.1", port, PIN, "Test-PC", "pc1");
         shadowOf(Looper.getMainLooper()).idle();
         JSONObject server = new JSONObject((String) call(u.bridge, "getServer"));
         assertEquals("127.0.0.1", server.getString("host"));
         assertEquals(PIN, server.getString("pin"));
+        assertEquals("Standard: keine Benachrichtigung", null, shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+        assertFalse(new JSONObject((String) call(u.bridge, "getSettings")).getBoolean("notification"));
+        // Unter „Mehr“ eingeschaltet → Dienst startet
+        call(u.bridge, "setSetting", "notification", true);
+        shadowOf(Looper.getMainLooper()).idle();
         Intent started = shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService();
         assertNotNull("Dienst gestartet", started);
         assertEquals(RemoteService.ACTION_START, started.getAction());
@@ -337,6 +343,7 @@ public class AppTest {
     public void remoteServiceShowsMediaNotification() throws Exception {
         Context ctx = RuntimeEnvironment.getApplication();
         new PcClient(ctx).setServer("127.0.0.1", port, PIN, "Test-PC", "pc1");
+        new PcClient(ctx).setBool("notification", true);
         Intent start = new Intent(ctx, RemoteService.class).setAction(RemoteService.ACTION_START);
         ServiceController<RemoteService> sc = Robolectric.buildService(RemoteService.class, start).create().startCommand(0, 1);
         RemoteService service = sc.get();
