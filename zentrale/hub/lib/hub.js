@@ -65,7 +65,7 @@ class Hub extends EventEmitter {
   /** Name, Raum und Sichtbarkeit, die der Nutzer selbst eingestellt hat (auch für Geräte ohne eigenen Eintrag) */
   anpassung(id) { return (this.konf.anpassung || {})[id] || {}; }
   pcGeraet() { return this.pc.an ? { id: 'pc', ref: 'pc', typ: 'pc', verb: 'pc', name: 'PC', room: '', kind: 'pc', caps: this.pc.caps(), aliase: ['Computer', 'Rechner'], ...this.anpassung('pc') } : null; }
-  schirmGeraete() { return [...this.schirme.values()].map(s => ({ id: `schirm/${s.id}`, ref: s.id, typ: 'schirm', verb: 'schirm', name: s.name, room: '', kind: s.art === 'tv' ? 'tv' : 'schirm', art: s.art, caps: { vol: true, mute: true, media: true, seek: true, yt: true, url: true, say: true, nurAbspielen: true } })); }
+  schirmGeraete() { const doppelt = n => this.konf.geraete.some(g => !g.versteckt && g.name === n); return [...this.schirme.values()].map(s => ({ id: `schirm/${s.id}`, ref: s.id, typ: 'schirm', verb: 'schirm', name: doppelt(s.name) ? `${s.name} (Browser)` : s.name, room: '', kind: s.art === 'tv' ? 'tv' : 'schirm', art: s.art, caps: { vol: true, mute: true, media: true, seek: true, yt: true, url: true, say: true, nurAbspielen: true } })); }
   /** Alle Geräte mit ihrem Zustand */
   geraete() {
     const raus = [this.pcGeraet(), ...this.konf.geraete, ...(this.echos || []), ...[...this.erweiterungen.values()].map(e => ({ ...e.geraet, ...this.anpassung(e.geraet.id) })), ...this.schirmGeraete()].filter(Boolean);
@@ -243,7 +243,7 @@ class Hub extends EventEmitter {
     for (const g of gs) {
       const k = g.caps || {}; if (g.typ === 'pc' || !(k.yt || k.url || k.alexa)) continue;
       if (g.typ === 'schirm' && /^player\d+$/.test(g.ref)) continue; // steckt schon in „PC“
-      raus.push({ id: g.id, name: g.name, aliase: [...(g.aliase || []), ...(g.typ === 'schirm' && g.art === 'tv' ? [] : [])], room: g.room || '', art: g.typ === 'alexa' ? 'alexa' : g.typ === 'schirm' ? (g.art || 'handy') : g.kind === 'tv' ? 'tv' : 'lautsprecher', kann: { youtube: !!(k.yt || k.alexa), datei: !!k.url, radio: !!(k.url || k.alexa), seite: !!k.open }, da: g.st.ok !== false, spielt: !!g.st.playing });
+      raus.push({ id: g.id, name: g.name, aliase: g.aliase || [], room: g.room || '', art: g.typ === 'alexa' ? 'alexa' : g.typ === 'schirm' ? (g.art || 'handy') : g.kind === 'tv' ? 'tv' : 'lautsprecher', kann: { youtube: !!(k.yt || k.alexa), datei: !!k.url, radio: !!(k.url || k.alexa), seite: !!k.open }, da: g.st.ok !== false, spielt: !!g.st.playing });
     }
     if (this.pc.an) {
       const m = this.pc.monitore.length > 1 ? this.pc.monitore : [null];

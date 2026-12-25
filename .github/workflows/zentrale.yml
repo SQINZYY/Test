@@ -33,13 +33,13 @@ jobs:
           pip install --quiet --break-system-packages cryptography
       - run: ./zentrale/tools/baue-windows.sh
       - run: ./zentrale/tools/baue-app.sh
-      - name: Suche und Aufwecken der App
-        run: node zentrale/tools/funk-test.js
       - uses: actions/upload-artifact@v4
         with:
           name: zentrale
           path: zentrale/release/
           retention-days: 7
+      - name: Suche und Aufwecken der App
+        run: sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0 && node zentrale/tools/funk-test.js
 
   youtube:
     name: YouTube im Player
