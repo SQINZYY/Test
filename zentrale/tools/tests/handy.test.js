@@ -26,6 +26,7 @@ test('Startet ohne PC, meldet sich bei der App, lässt fremde Apps nicht hinein 
   await post(basis, 'einstellung', { hintergrund: true }, k); assert.ok(await bis(() => bedarf().wach)); await post(basis, 'einstellung', { hintergrund: false }, k); assert.ok(await bis(() => bedarf().wach === ''));
   // Ein zweites Gerät verbindet sich: weiterlaufen
   const z2 = await fetch(basis + '/api/koppeln', { method: 'POST', body: JSON.stringify({ pin: z.zugang.pin, name: 'Fernseher', art: 'tv' }) }), { WebSocket } = require(path.join(H, 'node_modules', 'ws')), ws = new WebSocket(basis.replace('http', 'ws') + '/ws', { headers: { Cookie: z2.headers.get('set-cookie').split(';')[0] } }); assert.match(await bis(() => bedarf().wach), /Fernseher/); ws.close(); assert.ok(await bis(() => bedarf().wach === ''));
+  if (process.platform === 'win32') return; // Windows kennt kein SIGTERM, dort beendet sich nichts selbst. In der App läuft das nur unter Android.
   const zu = new Promise(r => p.on('exit', (code, sig) => r(sig))); p.kill('SIGTERM'); assert.equal(await zu, 'SIGKILL'); assert.ok(!fs.existsSync(path.join(d, 'laufend.json'))); assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'config.json'))).timer.length, 1);
 });
 
