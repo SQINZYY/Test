@@ -11,7 +11,9 @@ ZENTRALE
 4. Im Fenster auf "Geräte suchen" klicken.
 
 Das Symbol sitzt neben der Uhr. Strg+Alt+Z öffnet die Zentrale jederzeit.
-Handy: App "Zentrale" installieren oder unter "Mehr" den QR-Code scannen.
+Handy dazu: unter "Mehr" den QR-Code scannen, oder die App "Zentrale"
+installieren und dort "Die Zentrale läuft schon auf meinem PC" antippen.
+PC, Handy und Android-Fernseher können die Zentrale auch jeweils allein nutzen.
 
 Einstellungen liegen in %APPDATA%\Zentrale. Entfernen: Zentrale über das
 Symbol beenden, vorher "Mit Windows starten" ausschalten, beide Ordner löschen.

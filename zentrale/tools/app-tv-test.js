@@ -1,16 +1,16 @@
 'use strict';
 /*
  * Prüft die App auf einem Android-Fernseher, nur mit der Fernbedienung und ohne PC und Handy: node app-tv-test.js <Zentrale.apk>
- * Der Emulator ist ein Handy, dem wir vorher sagen, es sei ein Fernseher (Android-Merkmal „leanback“). Dafür startet seine Oberfläche einmal neu.
+ * Der Emulator ist ein Handy, dem wir vorher sagen, es sei ein Fernseher (Merkmal „Fire TV“, denn mit „leanback“ stürzt die Oberfläche eines Handy-Emulators ab). Dafür startet Android einmal neu.
  */
 const A = require('./attrappen.js'), { P, auf, pause, adb, sh, ok, bis, baum, texte, siehe, foto, protokoll, los } = require('./emulator.js'), B = 'http://127.0.0.1:18490';
 const taste = async (...k) => { for (const x of k) { await sh('input', 'keyevent', String(x)); await pause(450); } }, HOCH = 19, RUNTER = 20, RECHTS = 22, OK = 23, ZURUECK = 4;
 los(async () => {
   await adb('root').catch(() => {}); await pause(2500); await adb('wait-for-device'); await sh('setenforce', '0');
-  await sh('mkdir -p /data/local/tmp/tv && cp /system/etc/permissions/* /data/local/tmp/tv/ && echo \'<permissions><feature name="android.software.leanback"/></permissions>\' > /data/local/tmp/tv/tv.xml && chmod 644 /data/local/tmp/tv/* && mount --bind /data/local/tmp/tv /system/etc/permissions && stop && start');
-  const merkmal = await bis(async () => /leanback/.test(await sh('pm', 'list', 'features')), 60000, 1500); if (!ok('Der Emulator gilt als Fernseher', merkmal)) throw new Error('Ohne Fernseher-Merkmal sagt die Prüfung nichts'); await bis(async () => /1/.test(await sh('getprop', 'sys.boot_completed')) && /^package/.test(await sh('pm', 'path', 'android')), 60000, 1000); await pause(6000);
+  await sh('mkdir -p /data/local/tmp/tv && cp /system/etc/permissions/* /data/local/tmp/tv/ && echo \'<permissions><feature name="amazon.hardware.fire_tv"/></permissions>\' > /data/local/tmp/tv/tv.xml && chmod 644 /data/local/tmp/tv/* && mount --bind /data/local/tmp/tv /system/etc/permissions && stop && start');
+  const merkmal = await bis(async () => /fire_tv/.test(await sh('pm', 'list', 'features')), 60000, 1500); if (!ok('Der Emulator gilt als Fernseher', merkmal)) throw new Error('Ohne Fernseher-Merkmal sagt die Prüfung nichts'); await bis(async () => /1/.test(await sh('getprop', 'sys.boot_completed')) && /^package/.test(await sh('pm', 'path', 'android')), 60000, 1000); await pause(6000);
   await sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); await sh('settings', 'put', 'system', 'user_rotation', '1'); const licht = await A.keylight({ name: 'Key Light', an: 0 });
-  await adb('install', '-r', process.argv[2]); await adb('forward', 'tcp:18490', 'tcp:8440'); await adb('logcat', '-c'); const start = await sh('cmd', 'package', 'resolve-activity', '--brief', '-c', 'android.intent.category.LEANBACK_LAUNCHER', P); ok('Steht im Menü des Fernsehers', start.includes(auf), start.trim());
+  await adb('install', '-r', process.argv[2]); await adb('forward', 'tcp:18490', 'tcp:8440'); await adb('logcat', '-c'); const start = await sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LEANBACK_LAUNCHER', P); ok('Steht im Menü des Fernsehers', start.includes(auf), start.trim());
   await sh('am', 'start', '-W', '-n', auf); const i = await bis(() => fetch(B + '/api/info', { signal: AbortSignal.timeout(2500) }).then(r => r.json()), 45000); if (!ok('Die Zentrale startet im Fernseher', i && i.wo === 'tv', i ? JSON.stringify(i) : await protokoll(60))) throw new Error('Ohne Kern geht nichts weiter');
   let b = await siehe(/Geräte suchen/, 30000); ok('Die Fernseher-Seite ist ohne Handy und ohne Freigabe da', b && /Handy dazuholen/.test(texte(b)), texte(b || await baum()).slice(0, 500)); await foto('start');
   await taste(RUNTER, RUNTER, RUNTER, RECHTS, OK); b = await siehe(/PIN/, 10000); const pin = (/\b(\d{6})\b/.exec(texte(b)) || [])[1]; ok('„Handy dazuholen“ mit der Fernbedienung geöffnet', pin, texte(b || await baum()).slice(0, 500)); await foto('handy');
