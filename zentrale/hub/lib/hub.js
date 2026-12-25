@@ -19,6 +19,7 @@ const liste = n => (n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' un
 const kurz = (s, n = 60) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 const text = (w, n = 80) => String(w ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
+const STUMM = new Set(['url', 'demo']);
 class Hub extends EventEmitter {
   /** ort: Wo läuft dieser Kern? pc, handy oder tv */
   constructor({ daten, port, ort = 'pc', module = {} }) {
@@ -54,7 +55,7 @@ class Hub extends EventEmitter {
     await this.pc.start().catch(() => {});
     const alle = (ms, f) => { const u = setInterval(() => Promise.resolve().then(f).catch(() => {}), ms); u.unref(); this.uhren.push(u); };
     alle(4000, () => this.frischeAuf()); alle(5000, () => this.pruefeZeit());
-    this.frischeAuf(true); this.musik.liesOrdner().catch(() => {}); alle(15 * 60e3, () => this.musik.liesOrdner());
+    this.kenneStumme(); this.frischeAuf(true); this.musik.liesOrdner().catch(() => {}); alle(15 * 60e3, () => this.musik.liesOrdner());
     if (!this.stillerStart) setTimeout(() => this.loese('start'), 4000).unref();
   }
   ende() { this.uhren.forEach(clearInterval); clearTimeout(this.sichernUhr); schreibJson(this.datei, this.konf); this.alexa.schliesse(); this.jarvis.ende(); this.pc.ende(); for (const v of this.konf.verbindungen) { const t = this.treiber[v.typ]; if (t && t.ende) t.ende(v); } }
@@ -75,11 +76,14 @@ class Hub extends EventEmitter {
   }
   geraet(id) { const g = this.geraete().find(x => x.id === id); if (!g) throw new Meldung('Dieses Gerät gibt es nicht mehr.'); return g; }
   verb(g) { const v = this.konf.verbindungen.find(x => x.id === g.verb); if (!v) throw new Meldung('Dieses Gerät gibt es nicht mehr.'); return v; }
+  // Eigene Web-Schalter und ausgedachte Geräte melden ihren Zustand nicht. Es gilt, was zuletzt geschaltet wurde, auch nach einem Neustart.
+  merkeStumm(id, { on, bri, color, ct }) { const g = this.konf.geraete.find(x => x.id === id); if (g && STUMM.has(g.typ)) { g.zuletzt = { on, bri, color, ct }; this.sichern(); } }
+  kenneStumme() { for (const g of this.konf.geraete) if (STUMM.has(g.typ) && !this.stand.has(g.id)) this.setzeStand(g.id, { ok: true, on: false, bri: 100, color: null, ct: null, ...(g.zuletzt || {}) }); }
   setzeStand(id, neu) {
     if (!neu) return;
     const alt = this.stand.get(id) || {}, st = { ...alt, ...neu }; if (neu.ok === undefined) st.ok = true;
     if (JSON.stringify(alt) === JSON.stringify(st)) return;
-    this.stand.set(id, st);
+    this.stand.set(id, st); this.merkeStumm(id, st);
     if (alt.on !== undefined && alt.ok && st.ok && !!alt.on !== !!st.on) this.loese('geraet', { id, an: !!st.on });
     if (st.title && (st.title !== alt.title || st.playing !== alt.playing)) this.emit('spielt', id, st);
     this.geaendert('stand');
@@ -203,7 +207,7 @@ class Hub extends EventEmitter {
     for (const a of l(d.automationen)) { if (!a.wenn || !Array.isArray(a.dann) || a.wenn.art === 'programm' || k.automationen.some(x => x.id === a.id)) continue; k.automationen.push({ ...a, wenn: { ...a.wenn, ...(a.wenn.id ? { id: umbenannt(a.wenn.id) } : {}) } }); }
     for (const f of l(d.favoriten)) if (f.art !== 'datei' && !k.favoriten.some(x => (x.id || x.url) === (f.id || f.url))) k.favoriten.push(f);
     k.anpassung = { ...(d.anpassung || {}), ...(k.anpassung || {}) }; delete k.anpassung.pc; if (!k.ort && d.ort) k.ort = d.ort;
-    this.sichern(); this.geaendert('geraete', 'szenen', 'automationen', 'zuletzt', 'einstellungen'); this.frischeAuf(true);
+    this.sichern(); this.geaendert('geraete', 'szenen', 'automationen', 'zuletzt', 'einstellungen'); this.kenneStumme(); this.frischeAuf(true);
     return `${gs} ${gs === 1 ? 'Gerät' : 'Geräte'} und ${sz} ${sz === 1 ? 'Szene' : 'Szenen'} sind jetzt auch hier.`;
   }
   aendereGeraet(id, a) {

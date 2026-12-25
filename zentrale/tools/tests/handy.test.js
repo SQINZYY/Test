@@ -57,6 +57,13 @@ test('Umzug: Geräte und Szenen vom PC einmal abholen, Amazon-Anmeldung bleibt d
   const vorher = hy.konf.geraete.length; await post(B, 'uebernimm', { adresse: `127.0.0.1:${pc.konf.port}`, code: (await post(A, 'umzug', {}, ka)).code }, kb); assert.equal(hy.konf.geraete.length, vorher);
 });
 
+test('Geräte ohne Rückmeldung bleiben nach Neustart und Umzug erreichbar, im letzten Zustand', async t => {
+  const da = ordner(), db = ordner(); let a = new Hub({ daten: da }); const b = new Hub({ daten: db, ort: 'handy' }); t.after(() => { a.ende(); b.ende(); for (const x of [da, db]) fs.rmSync(x, { recursive: true, force: true }); });
+  await a.verbinde({ typ: 'demo' }); const id = a.konf.geraete.find(g => g.name === 'Ventilator').id, stand = h => { const { ok, on, bri } = h.geraete().find(g => g.id === id).st; return { ok, on, bri }; }; await a.setze(id, { on: true, bri: 70 }); assert.deepEqual(stand(a), { ok: true, on: true, bri: 70 });
+  await b.ziehEin(JSON.parse(JSON.stringify(a.packe()))); assert.deepEqual(stand(b), { ok: true, on: true, bri: 70 });
+  a.ende(); await new Promise(r => setTimeout(r, 50)); a = new Hub({ daten: da }); await a.start(); assert.deepEqual(stand(a), { ok: true, on: true, bri: 70 });
+});
+
 test('Android-Fernseher ohne PC: darf sich selbst einrichten, ein angemeldeter fremder Fernseher nicht', async t => {
   const d = ordner(), hub = new Hub({ daten: d, ort: 'tv' }), s = new Server(hub); s.huePort = 0; hub.konf.port = await s.start(0); t.after(() => { hub.ende(); s.ende(); fs.rmSync(d, { recursive: true, force: true }); }); const B = `http://127.0.0.1:${hub.konf.port}`;
   const k = await anmelden(B, s.schluessel), z = await post(B, 'zustand', {}, k); assert.equal(z.ich.art, 'tv'); assert.ok(z.zugang.pin); assert.ok((await post(B, 'verbinde', { typ: 'demo' }, k)).geraete.length);
