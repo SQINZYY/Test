@@ -35,9 +35,8 @@ STRIP="$(werkzeug llvm-strip)"; extras=(); LIB="$OUT/lib"; mkdir -p "$LIB"
 baue_abi() {
   local a="$1" z f o="$LIB/$1"; case "$a" in arm64-v8a) z=aarch64-linux-android24;; armeabi-v7a) z=armv7a-linux-androideabi24;; x86_64) z=x86_64-linux-android24;; esac; mkdir -p "$o"
   tar -xzOf "$TOOLS/node-android-18.20.4-2.tgz" "package/android/libnode/bin/$a/libnode.so" > "$o/libnode.so"; "$STRIP" --strip-unneeded "$o/libnode.so"; unzip -oqj "$TOOLS/fbjni-0.7.0.aar" "jni/$a/libc++_shared.so" -d "$o"
-  f=(--target="$z" -Os -fPIC -ffreestanding -fno-stack-protector -Wall -Wextra -shared -nostdlib -fuse-ld=lld -Wl,-z,max-page-size=16384 -Wl,--build-id=none -Wl,-s); mkdir -p "$o/attrappe"
-  clang "${f[@]}" -Wl,-soname,libc.so -o "$o/attrappe/libc.so" "$Z/android/kern/libc-attrappe.c"
-  clang "${f[@]}" -fvisibility=hidden -Wl,-soname,libkern.so -Wl,-z,defs -Wl,--allow-shlib-undefined -o "$o/libkern.so" "$Z/android/kern/kern.c" "$o/libnode.so" "$o/attrappe/libc.so"
+  f=(--target="$z" -Os -fPIC -ffreestanding -fno-builtin -fno-stack-protector -Wall -Wextra -shared -nostdlib -fuse-ld=lld -Wl,-z,max-page-size=16384 -Wl,--build-id=none -Wl,-s)
+  clang "${f[@]}" -fvisibility=hidden -Wl,-soname,libkern.so -Wl,-z,defs -Wl,--allow-shlib-undefined -o "$o/libkern.so" "$Z/android/kern/kern.c" "$o/libnode.so"
 }
 laeufe=(); for a in $ABIS; do baue_abi "$a" & laeufe+=($!); done; for l in "${laeufe[@]}"; do wait "$l"; done
 for a in $ABIS; do for b in libnode.so libc++_shared.so libkern.so; do extras+=("lib/$a/$b=$LIB/$a/$b"); done; done

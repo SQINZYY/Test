@@ -21,7 +21,6 @@ import android.os.Parcel;
 import android.os.PowerManager;
 import android.os.Process;
 import android.os.RemoteException;
-import android.system.Os;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -113,9 +112,9 @@ public class HubDienst extends Service {
             try {
                 File kern = packeAus(), speicher = Environment.getExternalStorageDirectory(); StringBuilder medien = new StringBuilder();
                 for (String o : new String[]{"Music", "Movies", "Download", "DCIM"}) medien.append(medien.length() > 0 ? ":" : "").append(new File(speicher, o));
-                Os.setenv("ZENTRALE_START", new File(kern, "app/zentrale.js").getPath(), true); Os.setenv("ZENTRALE_ORT", istFernseher(HubDienst.this) ? "tv" : "handy", true); Os.setenv("ZENTRALE_DATEN", daten.getPath(), true);
-                Os.setenv("ZENTRALE_MEDIEN", medien.toString(), true); Os.setenv("ZENTRALE_STILL", still ? "1" : "0", true); Os.setenv("HOME", daten.getPath(), true); Os.setenv("TMPDIR", getCacheDir().getPath(), true);
-                Log.i(TAG, "Kern startet"); Log.w(TAG, "Kern zu Ende: " + Kern.starte());
+                // Nicht als Umgebungsvariablen: Wo Android ARM-Programme übersetzt (Chromebooks, Emulator), sieht der Kern die aus Java nicht
+                String worte = "node\n" + new File(kern, "app/zentrale.js") + "\nZENTRALE_ORT=" + (istFernseher(HubDienst.this) ? "tv" : "handy") + "\nZENTRALE_DATEN=" + daten + "\nZENTRALE_MEDIEN=" + medien + "\nZENTRALE_STILL=" + (still ? "1" : "0") + "\nHOME=" + daten + "\nTMPDIR=" + getCacheDir();
+                Log.i(TAG, "Kern startet"); Log.w(TAG, "Kern zu Ende: " + Kern.starte(worte));
             } catch (Throwable t) { Log.e(TAG, "Kern startet nicht", t); schreib("fehler.txt", String.valueOf(t)); android.os.SystemClock.sleep(1500); }
             Process.killProcess(Process.myPid());
         } }, "zentrale", 16L << 20).start();

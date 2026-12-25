@@ -3,6 +3,8 @@
  * Startet die Zentrale. Daten liegen in %APPDATA%\Zentrale (oder in ZENTRALE_DATEN).
  * Am PC startet sie Zentrale.exe, am Handy und am Android-Fernseher die App selbst (ZENTRALE_ORT=handy oder tv).
  */
+// Die App gibt ihre Angaben beim Aufruf mit (zentrale.js ZENTRALE_ORT=handy …). Muss vor allem anderen stehen.
+for (const a of process.argv.slice(2)) { const m = /^(ZENTRALE_[A-Z_]+|HOME|TMPDIR)=(.*)$/s.exec(a); if (m) process.env[m[1]] = m[2]; }
 const path = require('node:path'), os = require('node:os'), fs = require('node:fs');
 const Hub = require('./lib/hub.js'), Server = require('./lib/server.js'), { lade } = require('./lib/plugins.js'), { schreibJson, http } = require('./lib/util.js'), handy = require('./lib/handy.js');
 

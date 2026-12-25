@@ -15,7 +15,7 @@ test('Kein Code im Kern braucht die Unicode-Tabellen, die Node für Android nich
 
 test('Startet ohne PC, meldet sich bei der App, lässt fremde Apps nicht hinein und endet sauber', async t => {
   const d = ordner(); fs.writeFileSync(path.join(d, 'netz.json'), JSON.stringify([{ name: 'wlan0', ip: '192.168.77.5', maske: '255.255.255.0' }]));
-  const p = spawn(process.execPath, [path.join(H, 'start.js')], { env: { ...process.env, ZENTRALE_ORT: 'handy', ZENTRALE_DATEN: d, ZENTRALE_PORT: '18470', ZENTRALE_SUCHPORT: '18471', ZENTRALE_MEDIEN: path.join(d, 'Musik') }, stdio: 'ignore' }); t.after(() => { p.kill('SIGKILL'); fs.rmSync(d, { recursive: true, force: true }); });
+  const p = spawn(process.execPath, [path.join(H, 'start.js'), 'ZENTRALE_ORT=handy', `ZENTRALE_DATEN=${d}`, 'ZENTRALE_PORT=18470', 'ZENTRALE_SUCHPORT=18471', `ZENTRALE_MEDIEN=${path.join(d, 'Musik')}`], { stdio: 'ignore' }); t.after(() => { p.kill('SIGKILL'); fs.rmSync(d, { recursive: true, force: true }); });
   const l = await bis(() => { try { return JSON.parse(fs.readFileSync(path.join(d, 'laufend.json'))); } catch { return null; } }); assert.ok(l && l.port, 'laufend.json'); const basis = `http://127.0.0.1:${l.port}`;
   assert.equal((await (await fetch(basis + '/api/info')).json()).wo, 'handy');
   assert.equal((await post(basis, 'zustand', {}, { 'X-Zentrale': 'programm' })).anmelden, true, 'Der Kopf reicht am Handy nicht');

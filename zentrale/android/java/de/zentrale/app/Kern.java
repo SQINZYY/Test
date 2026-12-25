@@ -7,7 +7,7 @@ final class Kern {
         System.loadLibrary("node");
         System.loadLibrary("kern");
     }
-    /** Führt die Datei aus der Umgebungsvariable ZENTRALE_START aus und kommt erst zurück, wenn sie zu Ende ist. */
-    static native int starte();
+    /** Eine Zeile je Wort: „node“, die Datei, dann Angaben wie ZENTRALE_ORT=handy. Kommt erst zurück, wenn Node zu Ende ist. */
+    static native int starte(String worte);
     private Kern() { }
 }
