@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Haus mit Lampenkegel als einfarbiges Zeichen für Mitteilungen -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M12,2.5L22,11V21.500H2V11ZM11.500,5.500V8.700A3.500,3.500 0,0 0,8.500 12L6,20H18L15.500,12A3.500,3.500 0,0 0,12.500 8.700V5.500Z" />
+</vector>

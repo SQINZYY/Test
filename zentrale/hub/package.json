@@ -1,6 +1,6 @@
 {
   "name": "zentrale",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Zentrale: ein Ort, der alles in der Wohnung steuert",
   "main": "start.js",

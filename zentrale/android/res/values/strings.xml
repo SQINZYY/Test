@@ -3,4 +3,5 @@
     <string name="app_name">Zentrale</string>
     <string name="teilen">Woanders abspielen</string>
     <string name="sprechen">Sprechen</string>
+    <string name="wahl">Mit oder ohne PC</string>
 </resources>

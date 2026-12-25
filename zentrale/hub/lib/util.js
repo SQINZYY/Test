@@ -20,6 +20,18 @@ const gleich = (a, b) => {
 /** Fehler, dessen Text man dem Nutzer zeigen darf */
 class Meldung extends Error {}
 
+/**
+ * Node für Android kommt ohne die Unicode-Tabellen (ICU): kein \\p{L}, kein strenger TextDecoder, kein Intl.
+ * Darum stehen Buchstaben und Ziffern hier als Bereich, zum Einsetzen in eckige Klammern, und das Entziffern von Text gleich darunter.
+ */
+const BUCHSTABEN = 'a-zA-Z0-9\\u00aa\\u00b5\\u00ba\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u02c1\\u0300-\\u0374\\u0376-\\u037d\\u0386\\u0388-\\u1fff\\u2c00-\\u2dff\\u3005-\\u3007\\u3031-\\ud7ff\\uf900-\\ufdff\\ufe70-\\ufefc\\uff10-\\uff19\\uff21-\\uff3a\\uff41-\\uff5a\\uff66-\\uffdc';
+const W1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
+/** Text aus Bytes: UTF-8, und wenn es das nicht ist, Windows-1252 */
+function textAus(b) {
+  const s = b.toString('utf8'); if (!s.includes('\ufffd') || Buffer.from(s).equals(b)) return s.replace(/^\ufeff/, '');
+  return b.toString('latin1').replace(/[\u0080-\u009f]/g, c => W1252[c.charCodeAt(0) - 128]);
+}
+
 const ohneV6 = ip => String(ip || '').replace(/^::ffff:/i, '');
 function istPrivat(host) {
   const h = ohneV6(host).replace(/^\[|\]$/g, '').toLowerCase();
@@ -78,6 +90,11 @@ function adressen() {
     }
   }
   return raus.sort((x, y) => x.rang - y.rang);
+}
+/** Gehört die Adresse zu einem Netz, in dem dieses Gerät gerade hängt? Am Handy zählt das Mobilfunknetz nicht dazu. */
+function imSelbenNetz(ip) {
+  const z = ohneV6(ip); if (istLoopback(z)) return true; if (!net.isIPv4(z)) return istPrivat(z);
+  const zahl = x => x.split('.').reduce((s, t) => s * 256 + +t, 0); return adressen().some(a => { const m = zahl(a.maske); return ((zahl(z) & m) >>> 0) === ((zahl(a.ip) & m) >>> 0); });
 }
 /** Die eigene Adresse, unter der ein bestimmtes Gerät uns erreicht */
 function adresseFuer(ziel) {
@@ -230,4 +247,4 @@ function schreibJson(datei, wert) {
   fs.renameSync(neu, datei);
 }
 
-module.exports = { pause, klemm, neueId, gleich, Meldung, ohneV6, istPrivat, istLoopback, http: http1, holeJson, adressen, adresseFuer, wecke, ssdp, mdns, liesDns, dnsName, portsuche, entXml, zuXml, xmlWert, liesJson, schreibJson };
+module.exports = { BUCHSTABEN, textAus, imSelbenNetz, pause, klemm, neueId, gleich, Meldung, ohneV6, istPrivat, istLoopback, http: http1, holeJson, adressen, adresseFuer, wecke, ssdp, mdns, liesDns, dnsName, portsuche, entXml, zuXml, xmlWert, liesJson, schreibJson };

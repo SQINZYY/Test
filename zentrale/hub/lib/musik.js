@@ -71,7 +71,7 @@ class Musik {
   }
 
   // ---------- eigene Dateien ----------
-  ordner() { return this.konf.ordner && this.konf.ordner.length ? this.konf.ordner : [path.join(os.homedir(), 'Music'), path.join(os.homedir(), 'Videos')]; }
+  ordner() { return this.konf.ordner && this.konf.ordner.length ? this.konf.ordner : process.env.ZENTRALE_MEDIEN ? process.env.ZENTRALE_MEDIEN.split(':') : [path.join(os.homedir(), 'Music'), path.join(os.homedir(), 'Videos')]; }
   async liesOrdner() {
     const neu = new Map();
     const geh = async (o, tiefe) => {

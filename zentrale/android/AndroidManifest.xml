@@ -1,26 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Die App zeigt nur die Oberfläche der Zentrale im eigenen WLAN. Kein Mikrofon-Recht: Spracheingabe macht der Dienst des Handys. -->
+<!-- Handy, Tablet und Android-Fernseher. Kein Mikrofon-Recht: Spracheingabe macht der Dienst des Handys. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.zentrale.app">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Ab Android 17 nötig, um den PC im WLAN zu erreichen (ältere Versionen ignorieren den Eintrag) -->
+    <!-- Ab Android 17 nötig, um Geräte im WLAN zu erreichen (ältere Versionen ignorieren den Eintrag) -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Geräte suchen: Ohne das verwirft Android die Antworten von Fernsehern und Lampen -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Weiterlaufen, solange ein Fernseher von hier spielt, und Timer und Uhrzeiten pünktlich ausführen -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Eigene Musik und Videos: Danach fragt die App erst, wenn man sie abspielen will -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
     <queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent></queries>
 
     <application
         android:allowBackup="false"
+        android:banner="@drawable/banner"
+        android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <intent-filter android:label="@string/teilen">
                 <action android:name="android.intent.action.SEND" />
@@ -29,5 +51,13 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/kurzbefehle" />
         </activity>
+        <!-- Die Zentrale selbst, in einem eigenen Prozess -->
+        <service android:name=".HubDienst" android:exported="false" android:process=":kern" android:foregroundServiceType="connectedDevice" />
+        <receiver android:name=".HubDienst$Neustart" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -6,8 +6,9 @@
 const fs = require('node:fs'), path = require('node:path'), readline = require('node:readline'), os = require('node:os');
 const { EventEmitter } = require('node:events');
 const { spawn } = require('node:child_process');
-const { Meldung, liesJson, http, klemm } = require('./util.js');
+const { Meldung, liesJson, http, klemm, BUCHSTABEN } = require('./util.js');
 
+const NURWORT = new RegExp(`[^${BUCHSTABEN}]`, 'g');
 const TASTEN = ['hoch', 'runter', 'links', 'rechts', 'ok', 'zurueck', 'leertaste', 'vollbild', 'tab', 'home'];
 const SYSTEM = { sperren: 'PC gesperrt.', monitorAus: 'Bildschirme sind aus.', schlafen: 'PC geht schlafen.', aus: 'PC fährt in 30 Sekunden herunter. „Herunterfahren abbrechen“ stoppt das.', neustart: 'PC startet in 30 Sekunden neu. „Herunterfahren abbrechen“ stoppt das.', abbrechen: 'Herunterfahren abgebrochen.' };
 
@@ -58,7 +59,7 @@ class Pc extends EventEmitter {
   systemText(w) { return SYSTEM[w] || ''; }
   /** Programm aus dem Startmenü, möglichst genau getroffen */
   findeProgramm(name) {
-    const s = x => x.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]/gu, ''), n = s(name); if (!n) return null;
+    const s = x => x.toLowerCase().normalize('NFC').replace(NURWORT, ''), n = s(name); if (!n) return null;
     const l = this.programme.map(p => ({ p, s: s(p.name) })), kurz = f => l.filter(f).sort((a, b) => a.s.length - b.s.length)[0];
     const t = l.find(x => x.s === n) || kurz(x => x.s.startsWith(n)) || (n.length > 2 && kurz(x => x.s.includes(n))); return t ? t.p : null;
   }

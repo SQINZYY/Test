@@ -13,5 +13,8 @@ const fs = require('node:fs'), path = require('node:path'), { chromium } = requi
   for (const [n, px] of [['mdpi', 48], ['hdpi', 72], ['xhdpi', 96], ['xxhdpi', 144], ['xxxhdpi', 192]]) schreib(`android/res/mipmap-${n}/ic_launcher.png`, await male(px, 0.24));
   // Neuere Androids schneiden das Symbol selbst zu: volle Fläche als Hintergrund, das Haus liegt im sicheren Bereich
   schreib('android/res/drawable-xxxhdpi/symbol.png', await male(432, 0));
+  // Kachel auf der Startseite von Android-Fernsehern
+  const schrift = fs.readFileSync(path.join(W, 'hub/web/fonts/gabarito-latin-700-normal.woff2')).toString('base64');
+  await p.setViewportSize({ width: 640, height: 360 }); await p.setContent(`<style>@font-face{font-family:G;font-weight:700;src:url(data:font/woff2;base64,${schrift})}*{margin:0}body{width:640px;height:360px;background:#1b1517;display:flex;align-items:center;gap:34px;overflow:hidden;font:700 84px G;color:#fdf1e9}svg{width:360px;height:360px;flex:none}</style>${svg}<span>Zentrale</span>`); await p.evaluate(() => document.fonts.ready); schreib('android/res/drawable-xhdpi/banner.png', await p.screenshot());
   await b.close();
 })();

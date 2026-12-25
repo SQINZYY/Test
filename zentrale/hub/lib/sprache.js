@@ -7,6 +7,7 @@
  * Dieselbe Sprache nutzen Suchfeld, Mikrofon am Handy, Jarvis, Alexa, Stream Deck, Szenen und Automationen.
  */
 const { color } = require('./treiber/zuhause-drivers.js');
+const { BUCHSTABEN } = require('./util.js');
 
 const ZAHLEN = { null: 0, ein: 1, eine: 1, einer: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, fünfzehn: 15, zwanzig: 20, fünfundzwanzig: 25, dreißig: 30, vierzig: 40, fünfundvierzig: 45, fünfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90, hundert: 100 };
 const FARBEN = {
@@ -20,9 +21,10 @@ const schlicht = s => String(s || '').toLowerCase().normalize('NFC').replace(/ß
 const ohneFuellung = s => s.replace(FUELL, ' ').replace(/\s+/g, ' ').trim();
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Muster für einen Namen: Leerzeichen sind egal („keylight“ = „key light“), Mehrzahl und Beugung am Ende auch */
-const namensmuster = n => { const w = schlicht(n).replace(/\s/g, ''); return w ? new RegExp(`(?<![\\p{L}\\d])${[...w].map(esc).join('\\s?')}(?:e?[ns]|e)?(?![\\p{L}\\d])`, 'u') : null; };
+const namensmuster = n => { const w = schlicht(n).replace(/\s/g, ''); return w ? new RegExp(`(?<![${BUCHSTABEN}])${[...w].map(esc).join('\\s?')}(?:e?[ns]|e)?(?![${BUCHSTABEN}])`, 'u') : null; };
+const ZAHL = new RegExp(`(?<![${BUCHSTABEN}])(\\d{1,3})(?:[.,]\\d+)?(?![${BUCHSTABEN}])`);
 const zahlIn = t => {
-  const m = /(?<![\p{L}\d])(\d{1,3})(?:[.,]\d+)?(?![\p{L}\d])/u.exec(t); if (m) return +m[1];
+  const m = ZAHL.exec(t); if (m) return +m[1];
   for (const w of t.split(' ')) if (w in ZAHLEN && !/^eine?r?$/.test(w)) return ZAHLEN[w];
   if (/\b(hälfte|halb)\b/.test(t)) return 50;
   return null;

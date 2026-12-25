@@ -73,6 +73,7 @@ final class Funk {
                 try {
                     JSONObject j = new JSONObject(new String(p.getData(), 0, p.getLength(), "UTF-8"));
                     int port = j.optInt("port"); if (j.optInt("zentrale") != 1 || port < 1 || port > 65535) continue;
+                    if (NetworkInterface.getByInetAddress(p.getAddress()) != null) continue; // die Zentrale auf diesem Gerät selbst
                     String adresse = p.getAddress().getHostAddress() + ":" + port;
                     if (!alle.containsKey(adresse)) {
                         alle.put(adresse, new JSONObject().put("adresse", adresse).put("name", j.optString("name", "Zentrale")).put("id", j.optString("id")));

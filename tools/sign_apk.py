@@ -1,6 +1,8 @@
 """Packt eine APK (4-Byte-Ausrichtung wie zipalign) und signiert sie mit APK Signature Scheme v2.
 
-Aufruf: python3 sign_apk.py <eingabe.apk> <classes.dex> <ausgabe.apk> <schluessel.p12> <passwort>
+Aufruf: python3 sign_apk.py <eingabe.apk> <classes.dex> <ausgabe.apk> <schluessel.p12> <passwort> [lib/<abi>/lib….so=<datei> …]
+
+Zusätzliche Dateien (Bibliotheken) kommen komprimiert hinein; das Manifest braucht dann extractNativeLibs="true".
 
 v2 reicht ab Android 7 (minSdk 24) aus, deshalb gibt es keine v1-(JAR-)Signatur.
 """
@@ -20,7 +22,7 @@ V2_BLOCK_ID = 0x7109871A
 CHUNK = 1024 * 1024
 
 
-def aligned_zip(src_apk, dex_path):
+def aligned_zip(src_apk, dex_path, extras=()):
     """Schreibt alle Einträge neu; unkomprimierte Daten beginnen an 4-Byte-Grenzen."""
     entries = []
     with zipfile.ZipFile(src_apk) as z:
@@ -30,6 +32,10 @@ def aligned_zip(src_apk, dex_path):
             entries.append((info.filename, z.read(info.filename), info.compress_type))
     with open(dex_path, 'rb') as f:
         entries.append(('classes.dex', f.read(), zipfile.ZIP_DEFLATED))
+    for extra in extras:
+        name, path = extra.split('=', 1)
+        with open(path, 'rb') as f:
+            entries.append((name, f.read(), zipfile.ZIP_DEFLATED))
 
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w') as z:
@@ -45,7 +51,7 @@ def aligned_zip(src_apk, dex_path):
                 pad = (-(header_end + 6)) % ALIGN
                 # Extra-Feld 0xD935 = Ausrichtungs-Feld, wie es zipalign schreibt
                 info.extra = struct.pack('<HHH', 0xD935, 2 + pad, ALIGN) + b'\0' * pad
-            z.writestr(info, data)
+            z.writestr(info, data, compresslevel=9)
     return out.getvalue()
 
 
@@ -100,7 +106,7 @@ def main():
     src, dex, dst, p12, password = sys.argv[1:6]
     with open(p12, 'rb') as f:
         key, cert, _ = pkcs12.load_key_and_certificates(f.read(), password.encode())
-    apk = aligned_zip(src, dex)
+    apk = aligned_zip(src, dex, sys.argv[6:])
     with open(dst, 'wb') as f:
         f.write(sign(apk, key, cert))
 

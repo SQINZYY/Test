@@ -5,13 +5,14 @@
  */
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
-const { Meldung, liesJson, schreibJson, neueId, klemm, adressen, adresseFuer, wecke, http, istPrivat } = require('./util.js');
+const { Meldung, liesJson, schreibJson, neueId, klemm, adressen, adresseFuer, wecke, http, istPrivat, BUCHSTABEN } = require('./util.js');
 const Z = require('./treiber/zuhause-drivers.js');
 const baueTreiber = require('./treiber/index.js');
 const sprache = require('./sprache.js');
 const Musik = require('./musik.js'), Alexa = require('./alexa.js'), Jarvis = require('./jarvis.js'), Pc = require('./pc.js'), Draussen = require('./draussen.js');
 const suche = require('./suche.js');
 
+const WOERTER = new RegExp(`[${BUCHSTABEN}]+`, 'g');
 const MEDIEN = ['play', 'pause', 'toggle', 'stop', 'next', 'prev'];
 const uhrzeit = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const liste = n => (n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1]);
@@ -19,8 +20,9 @@ const kurz = (s, n = 60) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' 
 const text = (w, n = 80) => String(w ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
 class Hub extends EventEmitter {
-  constructor({ daten, port, module = {} }) {
-    super(); this.setMaxListeners(50);
+  /** ort: Wo läuft dieser Kern? pc, handy oder tv */
+  constructor({ daten, port, ort = 'pc', module = {} }) {
+    super(); this.setMaxListeners(50); this.ort = ort;
     this.daten = daten; this.datei = path.join(daten, 'config.json');
     const k = this.konf = liesJson(this.datei, {});
     for (const [f, w] of Object.entries({ port: port || 8440, name: 'Zentrale', id: neueId(8), pin: String(require('node:crypto').randomInt(0, 1e6)).padStart(6, '0'), clients: [], verbindungen: [], geraete: [], szenen: null, automationen: [], timer: [], alexa: {}, jarvis: {}, medien: {}, standard: {}, hook: neueId(12), hueAn: false, favoriten: [], zuletzt: [] })) if (k[f] === undefined) k[f] = w;
@@ -53,7 +55,7 @@ class Hub extends EventEmitter {
     const alle = (ms, f) => { const u = setInterval(() => Promise.resolve().then(f).catch(() => {}), ms); u.unref(); this.uhren.push(u); };
     alle(4000, () => this.frischeAuf()); alle(5000, () => this.pruefeZeit());
     this.frischeAuf(true); this.musik.liesOrdner().catch(() => {}); alle(15 * 60e3, () => this.musik.liesOrdner());
-    setTimeout(() => this.loese('start'), 4000).unref();
+    if (!this.stillerStart) setTimeout(() => this.loese('start'), 4000).unref();
   }
   ende() { this.uhren.forEach(clearInterval); clearTimeout(this.sichernUhr); schreibJson(this.datei, this.konf); this.alexa.schliesse(); this.jarvis.ende(); this.pc.ende(); for (const v of this.konf.verbindungen) { const t = this.treiber[v.typ]; if (t && t.ende) t.ende(v); } }
   sichern() { clearTimeout(this.sichernUhr); this.sichernUhr = setTimeout(() => { try { schreibJson(this.datei, this.konf); } catch (e) { console.error('Einstellungen nicht gespeichert:', e.message); } }, 250); }
@@ -185,6 +187,25 @@ class Hub extends EventEmitter {
     for (const g of this.konf.geraete.filter(x => x.verb === vid)) this.stand.delete(g.id);
     this.konf.verbindungen = this.konf.verbindungen.filter(x => x.id !== vid); this.konf.geraete = this.konf.geraete.filter(x => x.verb !== vid); this.sichern(); this.geaendert('geraete');
   }
+  // ---------- Umzug vom PC aufs Handy ----------
+  /** Alles, was die Zentrale auf einem anderen Gerät braucht. Die Anmeldung bei Amazon bleibt hier. */
+  packe() { const k = this.konf; return { verbindungen: k.verbindungen, geraete: k.geraete, szenen: k.szenen, automationen: k.automationen, favoriten: k.favoriten, anpassung: k.anpassung || {}, ort: k.ort || null }; }
+  async ziehEin(d) {
+    const k = this.konf, l = x => (Array.isArray(x) ? x.filter(y => y && typeof y === 'object') : []), neu = new Map(); let gs = 0, sz = 0;
+    for (const v of l(d.verbindungen)) {
+      if (!this.treiber[v.typ] || typeof v.id !== 'string') continue;
+      const da = k.verbindungen.find(x => x.id === v.id || (v.typ !== 'url' && x.typ === v.typ && (v.typ === 'demo' || (v.host && x.host === v.host) || (v.url && x.url === v.url))));
+      if (da) neu.set(v.id, da.id); else { k.verbindungen.push(v); neu.set(v.id, v.id); }
+    }
+    const umbenannt = id => { const m = /^([^/]+)\/(.*)$/.exec(String(id)); return m && neu.has(m[1]) ? `${neu.get(m[1])}/${m[2]}` : id; };
+    for (const g of l(d.geraete)) { const id = umbenannt(g.id), da = k.geraete.find(x => x.id === id); if (!neu.has(g.verb)) continue; gs++; if (da) Object.assign(da, { name: g.name, room: g.room, aliase: g.aliase, versteckt: g.versteckt }); else k.geraete.push({ ...g, id, verb: neu.get(g.verb) }); }
+    for (const s of l(d.szenen)) { if (!s.name || !Array.isArray(s.schritte)) continue; sz++; const x = { ...s, schritte: s.schritte.map(y => (y && y.lichter ? { lichter: y.lichter.map(z => ({ ...z, id: umbenannt(z.id) })) } : y)) }, i = k.szenen.findIndex(y => sprache.schlicht(y.name) === sprache.schlicht(s.name)); if (i >= 0) k.szenen[i] = { ...x, id: k.szenen[i].id }; else k.szenen.push(x); }
+    for (const a of l(d.automationen)) { if (!a.wenn || !Array.isArray(a.dann) || a.wenn.art === 'programm' || k.automationen.some(x => x.id === a.id)) continue; k.automationen.push({ ...a, wenn: { ...a.wenn, ...(a.wenn.id ? { id: umbenannt(a.wenn.id) } : {}) } }); }
+    for (const f of l(d.favoriten)) if (f.art !== 'datei' && !k.favoriten.some(x => (x.id || x.url) === (f.id || f.url))) k.favoriten.push(f);
+    k.anpassung = { ...(d.anpassung || {}), ...(k.anpassung || {}) }; delete k.anpassung.pc; if (!k.ort && d.ort) k.ort = d.ort;
+    this.sichern(); this.geaendert('geraete', 'szenen', 'automationen', 'zuletzt', 'einstellungen'); this.frischeAuf(true);
+    return `${gs} ${gs === 1 ? 'Gerät' : 'Geräte'} und ${sz} ${sz === 1 ? 'Szene' : 'Szenen'} sind jetzt auch hier.`;
+  }
   aendereGeraet(id, a) {
     this.geraet(id); const neu = {};
     if (a.name !== undefined) { neu.name = text(a.name, 40); if (!neu.name) throw new Meldung('Ein Gerät braucht einen Namen.'); }
@@ -216,7 +237,7 @@ class Hub extends EventEmitter {
   }
   /** Dasselbe Lied in einer anderen Fassung (Lyrics, Audio …): mindestens zwei Drittel der Wörter im Titel müssen passen */
   async andereFassung(was) {
-    const woerter = s => String(s).toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]|\b(official|offizielles?|music|musik|video|audio|lyrics?|hd|4k)\b/g, ' ').match(/[\p{L}\p{N}]+/gu) || [], soll = [...new Set(woerter(was.titel))]; if (!soll.length) return [];
+    const woerter = s => String(s).toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]|\b(official|offizielles?|music|musik|video|audio|lyrics?|hd|4k)\b/g, ' ').match(WOERTER) || [], soll = [...new Set(woerter(was.titel))]; if (!soll.length) return [];
     const l = await this.musik.sucheYoutube(`${was.titel} ${was.kanal || ''}`.trim()).catch(() => []);
     return l.filter(x => { const da = new Set(woerter(`${x.titel} ${x.kanal || ''}`)); return x.id !== was.id && soll.filter(w => da.has(w)).length >= soll.length * 2 / 3; }).slice(0, 4);
   }
@@ -400,13 +421,15 @@ class Hub extends EventEmitter {
       if ((art === 'zeit' || art === 'sonne') && a.id !== daten.id) continue;
       // Zwei Geräte, die sich gegenseitig auslösen, dürfen nicht flackern
       const l = (this.ausgeloest ||= new Map()), jetzt = Date.now(); if (jetzt - (l.get(a.id) || 0) < 3000) continue; l.set(a.id, jetzt);
-      const f = await this.fuehreSchritteAus(a.dann, 'automation', 0).catch(e => [e.message]); this.emit('teil', 'automation', { id: a.id, fehler: f[0] || '' });
+      const f = await this.arbeite(() => this.fuehreSchritteAus(a.dann, 'automation', 0)).catch(e => [e.message]); this.emit('teil', 'automation', { id: a.id, fehler: f[0] || '' });
     }
   }
   pruefeProgramme(vorher) { if (!vorher || !this.prozesseGesehen) { this.prozesseGesehen = true; return; } const jetzt = this.pc.prozesse, o = s => s.replace(/\.exe$/, ''); for (const p of jetzt) if (!vorher.has(p)) this.loese('programm', { name: o(p), an: true }); for (const p of vorher) if (!jetzt.has(p)) this.loese('programm', { name: o(p), an: false }); }
+  /** Solange etwas von allein läuft, darf Android die App nicht schlafen legen */
+  async arbeite(f) { this.arbeitet = (this.arbeitet || 0) + 1; this.emit('leitungen'); try { return await f(); } finally { this.arbeitet--; this.emit('leitungen'); } }
   pruefeZeit(jetzt = new Date()) {
     const minute = Math.floor(jetzt / 60e3), alt = this.minute ?? minute; this.minute = minute;
-    for (const t of this.konf.timer.filter(x => x.am <= +jetzt)) { this.konf.timer = this.konf.timer.filter(x => x !== t); this.sichern(); this.geaendert('timer'); if (+jetzt - t.am < 10 * 60e3) this.sag(t.text, { quelle: 'timer' }).then(r => this.emit('hinweis', `⏲ ${t.text}: ${r.text}`)).catch(() => {}); }
+    for (const t of this.konf.timer.filter(x => x.am <= +jetzt)) { this.konf.timer = this.konf.timer.filter(x => x !== t); this.sichern(); this.geaendert('timer'); if (+jetzt - t.am < 10 * 60e3) this.arbeite(() => this.sag(t.text, { quelle: 'timer' })).then(r => this.emit('hinweis', `⏲ ${t.text}: ${r.text}`)).catch(() => {}); }
     if (minute === alt) return;
     // Nach dem Aufwachen des PCs nichts Uraltes nachholen, nur kleine Lücken
     for (let m = Math.max(alt + 1, minute - 3); m <= minute; m++) {

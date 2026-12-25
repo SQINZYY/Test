@@ -3,4 +3,7 @@
     <shortcut android:shortcutId="sprechen" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sprechen">
         <intent android:action="de.zentrale.app.SPRECHEN" android:targetPackage="de.zentrale.app" android:targetClass="de.zentrale.app.MainActivity" />
     </shortcut>
+    <shortcut android:shortcutId="wahl" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/wahl">
+        <intent android:action="de.zentrale.app.WAHL" android:targetPackage="de.zentrale.app" android:targetClass="de.zentrale.app.MainActivity" />
+    </shortcut>
 </shortcuts>
