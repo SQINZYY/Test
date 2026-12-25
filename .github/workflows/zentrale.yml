@@ -95,6 +95,12 @@ jobs:
           timeout 20 $ANDROID_HOME/platform-tools/adb shell 'settings put global window_animation_scale 0; input keyevent 82'
       - name: App bedienen
         run: mkdir -p bilder && BILDER=bilder node zentrale/tools/app-test.js zentrale/release/Zentrale.apk
+      - name: Vergleich mit der alten App
+        if: always()
+        continue-on-error: true
+        run: |
+          curl -sSfL -o alt.apk https://raw.githubusercontent.com/SQINZYY/Test/1b727f9/zentrale/release/Zentrale.apk
+          adb uninstall de.zentrale.app; TITEL=Alt BILDER=/tmp node zentrale/tools/app-test.js alt.apk
       - name: Bilder vom Handy
         if: always()
         uses: actions/upload-artifact@v4
