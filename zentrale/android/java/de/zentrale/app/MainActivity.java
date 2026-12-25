@@ -9,8 +9,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.RecognizerIntent;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -46,19 +49,23 @@ public class MainActivity extends Activity {
     private String geteilt;           // wartet, bis die Seite da ist
     private boolean gleichSprechen;
     private volatile int suchlauf;
+    private long letzterAusfall;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         merk = getSharedPreferences("zentrale", MODE_PRIVATE);
         rahmen = new FrameLayout(this); rahmen.setBackgroundColor(0xFF1B1517); setContentView(rahmen);
+        baueWeb();
+        nimmAn(getIntent());
+        verbinde();
+    }
+    private void baueWeb() {
         web = new WebView(this); web.setBackgroundColor(0xFF1B1517); rahmen.addView(web, voll());
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setSupportMultipleWindows(false); s.setTextZoom(100);
         s.setUserAgentString(s.getUserAgentString() + " ZentraleApp/1.0");
         web.setWebViewClient(new Seiten()); web.setWebChromeClient(new Rahmen());
-        nimmAn(getIntent());
-        verbinde();
     }
     private static FrameLayout.LayoutParams voll() { return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT); }
 
@@ -118,6 +125,7 @@ public class MainActivity extends Activity {
             SharedPreferences.Editor e = merk.edit().putString("adresse", host);
             String name = u.getQueryParameter("name"), mac = u.getQueryParameter("mac"), id = u.getQueryParameter("id");
             if (name != null) e.putString("name", name); if (mac != null) e.putString("macs", mac); if (id != null) e.putString("id", id); e.apply();
+            CookieManager.getInstance().flush(); // sonst ist die Anmeldung weg, wenn Android die App gleich danach beendet
         }
         else if (was.equals("suche")) { if (lokal) suche(6000); else zeigeSuche(); }
         else if (was.equals("oeffne") && lokal) { String a = u.getQueryParameter("adresse"); if (a != null) pruefe(a); }
@@ -138,6 +146,7 @@ public class MainActivity extends Activity {
         if (host.isEmpty()) { super.onBackPressed(); return; }
         web.evaluateJavascript("!!(window.zentraleZurueck&&zentraleZurueck())", new ValueCallback<String>() { @Override public void onReceiveValue(String r) { if (!"true".equals(r)) moveTaskToBack(true); } });
     }
+    @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
     @Override protected void onDestroy() { suchlauf++; rahmen.removeAllViews(); web.destroy(); super.onDestroy(); }
 
     private final class Seiten extends WebViewClient {
@@ -153,6 +162,15 @@ public class MainActivity extends Activity {
             return true;
         }
         @Override public void onPageFinished(WebView v, String url) { if (url.equals(LOKAL) && host.isEmpty()) suche(6000); else if (!host.isEmpty() && url.startsWith("http://" + host)) haupt.postDelayed(new Runnable() { @Override public void run() { erledige(); } }, 600); }
+        /** Android beendet den Browser-Teil bei wenig Speicher. Ohne das hier ginge die ganze App mit zu. */
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            Log.w("Zentrale", "Browser-Teil beendet, abgestürzt: " + d.didCrash());
+            if (v != web || isFinishing()) return true;
+            suchlauf++; rahmen.removeAllViews(); vollbild = null; vollbildEnde = null; web.destroy(); baueWeb();
+            long jetzt = System.currentTimeMillis(); boolean oft = jetzt - letzterAusfall < 10000; letzterAusfall = jetzt;
+            if (oft) zeigeSuche(); else verbinde();
+            return true;
+        }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError f) { if (r.isForMainFrame() && !host.isEmpty()) zeigeSuche(); }
     }
     private final class Rahmen extends WebChromeClient {

@@ -75,15 +75,11 @@ jobs:
 
   app:
     name: Android
-    needs: bauen
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
-        with:
-          name: zentrale
-          path: paket
+      - run: python3 -m venv v && v/bin/pip install -q cryptography && PATH=$PWD/v/bin:$PATH ./zentrale/tools/baue-app.sh
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: zentrale/hub
       - name: Emulator starten
@@ -98,7 +94,7 @@ jobs:
           $ANDROID_HOME/platform-tools/adb devices; tail -15 emulator.log
           timeout 20 $ANDROID_HOME/platform-tools/adb shell 'settings put global window_animation_scale 0; input keyevent 82'
       - name: App bedienen
-        run: mkdir -p bilder && BILDER=bilder node zentrale/tools/app-test.js paket/Zentrale.apk
+        run: mkdir -p bilder && BILDER=bilder node zentrale/tools/app-test.js zentrale/release/Zentrale.apk
       - name: Bilder vom Handy
         if: always()
         uses: actions/upload-artifact@v4
