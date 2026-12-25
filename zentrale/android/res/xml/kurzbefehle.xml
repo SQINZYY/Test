@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="sprechen" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sprechen">
+        <intent android:action="de.zentrale.app.SPRECHEN" android:targetPackage="de.zentrale.app" android:targetClass="de.zentrale.app.MainActivity" />
+    </shortcut>
+</shortcuts>

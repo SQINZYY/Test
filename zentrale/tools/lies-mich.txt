@@ -1,0 +1,17 @@
+ZENTRALE
+
+1. Den Ordner "Zentrale" an einen festen Platz legen, zum Beispiel nach Dokumente.
+   (Nicht direkt aus der ZIP-Datei starten.)
+2. Zentrale.exe doppelklicken.
+   Meldet Windows "Der Computer wurde durch Windows geschützt":
+   "Weitere Informationen", dann "Trotzdem ausführen". Das Programm ist
+   selbst gebaut und hat deshalb keine gekaufte Signatur.
+3. Fragt die Windows-Firewall nach "Node.js": für PRIVATE Netzwerke erlauben.
+   Sonst erreichen Handy und Fernseher den PC nicht.
+4. Im Fenster auf "Geräte suchen" klicken.
+
+Das Symbol sitzt neben der Uhr. Strg+Alt+Z öffnet die Zentrale jederzeit.
+Handy: App "Zentrale" installieren oder unter "Mehr" den QR-Code scannen.
+
+Einstellungen liegen in %APPDATA%\Zentrale. Entfernen: Zentrale über das
+Symbol beenden, vorher "Mit Windows starten" ausschalten, beide Ordner löschen.

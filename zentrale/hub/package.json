@@ -1,0 +1,19 @@
+{
+  "name": "zentrale",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zentrale: ein Ort, der alles in der Wohnung steuert",
+  "main": "start.js",
+  "scripts": {
+    "start": "node start.js",
+    "test": "node --test ../tools/tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "dependencies": {
+    "alexa-remote2": "^9.0.0",
+    "qrcode-generator": "^2.0.4",
+    "ws": "^8.23.4"
+  }
+}

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zentrale</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#1b1517">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="tor" hidden></div>
+<div id="app" hidden>
+  <aside id="raumfeld"><div id="raum"></div><div id="kopf"></div></aside>
+  <main><div id="meldung" role="status" aria-live="polite"></div>
+    <section id="start"></section><section id="spielen" hidden></section><section id="auto" hidden></section><section id="mehr" hidden></section>
+  </main>
+  <div id="hier" hidden><div id="hierbild"></div><div id="hierleiste"></div></div>
+  <footer>
+    <div id="antwort" role="status" aria-live="polite" hidden></div>
+    <form id="befehl"><button type="button" id="jarvisknopf" hidden aria-label="Gespräch mit Jarvis"></button><input id="satz" autocomplete="off" enterkeyhint="send" maxlength="400" aria-label="Befehl" placeholder="Was soll passieren?"><button type="button" id="mikro" hidden aria-label="Sprechen"></button><button id="los" aria-label="Ausführen"></button></form>
+    <nav id="reiter"></nav>
+  </footer>
+</div>
+<dialog id="blatt"></dialog>
+<noscript>Die Zentrale braucht JavaScript.</noscript>
+<script src="/player.js"></script><script src="/raum.js"></script><script src="/app.js"></script>
+</body>
+</html>

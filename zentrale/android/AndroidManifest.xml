@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Die App zeigt nur die Oberfläche der Zentrale im eigenen WLAN. Kein Mikrofon-Recht: Spracheingabe macht der Dienst des Handys. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.zentrale.app">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Ab Android 17 nötig, um den PC im WLAN zu erreichen (ältere Versionen ignorieren den Eintrag) -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent></queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter android:label="@string/teilen">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kurzbefehle" />
+        </activity>
+    </application>
+</manifest>

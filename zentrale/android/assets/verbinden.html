@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zentrale</title>
+<style>
+@font-face{font-family:Gabarito;font-weight:700;src:url(gabarito-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Instrument Sans";font-weight:400 700;src:url(instrument-sans-latin-wght-normal.woff2) format("woff2")}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;padding:48px 20px 28px;background:#1b1517;color:#fdf1e9;font:16px/1.5 "Instrument Sans",system-ui,sans-serif;display:flex;flex-direction:column}
+img{width:84px;border-radius:22px;margin-bottom:22px}h1{font:700 38px/1.08 Gabarito,sans-serif;margin:0 0 10px}p{margin:0 0 18px;color:#dcc9c1;max-width:36em}
+button,input{font:inherit;min-height:52px;border-radius:16px;border:0;width:100%}button{background:#ffb27a;color:#24150f;font-weight:600;padding:12px 18px}button.still{background:#3a2e32;color:#fdf1e9}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}#gefunden{display:grid;gap:10px;margin-bottom:20px}#gefunden button{display:grid;text-align:left}#gefunden small{font-weight:400}
+form{display:flex;gap:8px;margin-top:8px}form button{width:auto;flex:none}input{background:none;border:1.5px solid #4b3c41;color:inherit;padding:0 14px;min-width:0}input::placeholder{color:#a08d88}label{font-weight:600;margin-top:22px;display:block}
+.balken{height:5px;border-radius:3px;background:#3a2e32;overflow:hidden;margin:4px 0 24px}.balken i{display:block;width:35%;height:100%;background:#ffb27a;border-radius:3px;animation:l 1.4s infinite ease-in-out}@keyframes l{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+@media(prefers-reduced-motion:reduce){.balken i{animation:none;width:100%}}
+</style></head><body>
+<img src="icon.png" alt="">
+<h1 id="titel">Ich suche deine Zentrale</h1>
+<p id="text">Dein Handy und der PC müssen im selben WLAN sein.</p>
+<div class="balken" id="balken"><i></i></div>
+<div id="gefunden"></div>
+<div id="nichts" hidden><button id="nochmal">Noch einmal suchen</button></div>
+<button id="wecken" class="still" hidden style="margin-top:10px">PC aufwecken</button>
+<form id="hand"><input id="adresse" inputmode="url" autocapitalize="off" autocomplete="off" aria-label="Adresse der Zentrale" placeholder="Adresse, z. B. 192.168.178.20"><button class="still">Los</button></form>
+<script>
+var g=function(i){return document.getElementById(i)},auf=function(w){location.href='zentrale-app://'+w};
+// Diese drei ruft die App auf
+function suche(name,kannWecken){g('titel').textContent=name?'Dein PC antwortet nicht':'Ich suche deine Zentrale';g('text').textContent=name?'„'+name+'“ ist gerade nicht zu erreichen. Ist der PC an, und ist dein Handy im selben WLAN?':'Dein Handy und der PC müssen im selben WLAN sein.';g('balken').hidden=false;g('nichts').hidden=true;g('gefunden').textContent='';g('wecken').hidden=!kannWecken}
+function gefunden(l){g('gefunden').textContent='';l.forEach(function(x){var b=document.createElement('button'),s=document.createElement('span'),k=document.createElement('small');s.textContent=x.name;k.textContent=x.adresse;b.appendChild(s);b.appendChild(k);b.onclick=function(){auf('oeffne?adresse='+encodeURIComponent(x.adresse))};g('gefunden').appendChild(b)});if(l.length){g('titel').textContent=l.length>1?'Welche ist deine?':'Gefunden';g('text').textContent='Tipp zum Verbinden an.'}}
+function fertig(n){g('balken').hidden=true;g('nichts').hidden=false;if(!n)g('text').textContent='Nichts gefunden. Läuft die Zentrale am PC? Wenn ja, blockiert oft die Windows-Firewall: Erlaube „Node.js“ in privaten Netzwerken. Oder gib unten die Adresse ein, die am PC unter „Mehr“ steht.'}
+function geweckt(){g('text').textContent='Ich habe deinen PC geweckt. Das dauert meist eine halbe Minute, ich suche so lange weiter.';g('balken').hidden=false;g('nichts').hidden=true}
+g('nochmal').onclick=function(){auf('suche')};g('wecken').onclick=function(){auf('wecke')};g('hand').onsubmit=function(e){e.preventDefault();var a=g('adresse').value.trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');if(a)auf('oeffne?adresse='+encodeURIComponent(a))};
+</script></body></html>

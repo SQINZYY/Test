@@ -1,0 +1,88 @@
+name: Zentrale prüfen
+
+# Baut Windows-Paket und App und prüft beides: auf echtem Windows (mit Edge, YouTube-Suche, Radio, Wetter) und in einem Android-Emulator.
+# Ergebnisse stehen als Hinweise (Annotations) in der Zusammenfassung des Laufs.
+on:
+  push:
+    paths:
+      - 'zentrale/**'
+      - '!zentrale/**/*.md'
+      - '!zentrale/release/**'
+      - '.github/workflows/zentrale.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    name: Bauen und Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm test
+        working-directory: zentrale/hub
+      - name: Werkzeuge
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 zip
+          rustup target add x86_64-pc-windows-gnu
+          pip install --quiet --break-system-packages cryptography
+      - run: ./zentrale/tools/baue-windows.sh
+      - run: ./zentrale/tools/baue-app.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zentrale
+          path: zentrale/release/
+          retention-days: 7
+
+  windows:
+    name: Windows
+    needs: bauen
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: zentrale
+          path: paket
+      - run: Expand-Archive paket\Zentrale-Windows.zip aus
+        shell: pwsh
+      - name: Tests der Zentrale
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm test
+        shell: bash
+        working-directory: zentrale/hub
+      - name: Paket starten und bedienen
+        run: node zentrale/tools/windows-test.js aus/Zentrale
+        shell: bash
+
+  app:
+    name: Android
+    needs: bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: zentrale
+          path: paket
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: zentrale/hub
+      - name: Emulator starten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $S/sdkmanager --licenses > /dev/null || true
+          $S/sdkmanager --install 'system-images;android-34;google_apis;x86_64' emulator platform-tools > /dev/null
+          echo no | $S/avdmanager create avd -n t -k 'system-images;android-34;google_apis;x86_64' -d pixel_6 --force
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; settings put global window_animation_scale 0; input keyevent 82'
+      - name: App bedienen
+        run: node zentrale/tools/app-test.js paket/Zentrale.apk
