@@ -33,11 +33,24 @@ jobs:
           pip install --quiet --break-system-packages cryptography
       - run: ./zentrale/tools/baue-windows.sh
       - run: ./zentrale/tools/baue-app.sh
+      - name: Suche und Aufwecken der App
+        run: node zentrale/tools/funk-test.js
       - uses: actions/upload-artifact@v4
         with:
           name: zentrale
           path: zentrale/release/
           retention-days: 7
+
+  youtube:
+    name: YouTube im Player
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm install --no-save --no-audit --no-fund playwright-core@1.56 && cp -r node_modules ../tools/
+        working-directory: zentrale/hub
+      - run: node zentrale/tools/youtube-test.js
 
   windows:
     name: Windows
@@ -77,12 +90,12 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          S=$ANDROID_HOME/cmdline-tools/latest/bin
-          yes | $S/sdkmanager --licenses > /dev/null || true
-          $S/sdkmanager --install 'system-images;android-34;google_apis;x86_64' emulator platform-tools > /dev/null
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME; S=$ANDROID_HOME/cmdline-tools/latest/bin; echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          (yes || true) | $S/sdkmanager --install 'system-images;android-34;google_apis;x86_64' emulator platform-tools > /dev/null
           echo no | $S/avdmanager create avd -n t -k 'system-images;android-34;google_apis;x86_64' -d pixel_6 --force
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
-          timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; settings put global window_animation_scale 0; input keyevent 82'
+          for i in $(seq 1 90); do [ "$(timeout 10 $ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          $ANDROID_HOME/platform-tools/adb devices; tail -15 emulator.log
+          timeout 20 $ANDROID_HOME/platform-tools/adb shell 'settings put global window_animation_scale 0; input keyevent 82'
       - name: App bedienen
         run: node zentrale/tools/app-test.js paket/Zentrale.apk

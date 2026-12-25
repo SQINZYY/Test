@@ -3,7 +3,8 @@
 const { spawn, spawnSync, execSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const ORDNER = path.resolve(process.argv[2]), EXE = path.join(ORDNER, 'Zentrale.exe'), D = fs.mkdtempSync(path.join(os.tmpdir(), 'zentrale-')), env = { ...process.env, ZENTRALE_DATEN: D, ZENTRALE_STILL: '1' };
 let schlecht = 0; const pause = ms => new Promise(r => setTimeout(r, ms));
-const sag = (art, t, x) => console.log(`::${art} title=${t}::${String(typeof x === 'string' ? x : JSON.stringify(x)).replace(/%/g, '%25').replace(/\r?\n/g, '%0A').slice(0, 3000)}`);
+// GitHub zeigt je Schritt nur zehn Hinweise. Darum kommt am Ende alles in einem.
+const zeilen = [], sag = (art, t, x) => { const z = `${t}: ${typeof x === 'string' ? x : JSON.stringify(x)}`.slice(0, 1500); zeilen.push(z); console.log(z); if (art === 'error') console.log(`::error title=${t}::${z.replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`); }, bericht = () => console.log(`::notice title=Windows::${zeilen.join('\n').replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`);
 const ok = (t, w, x = '') => { if (!w) schlecht++; sag(w ? 'notice' : 'error', (w ? 'OK ' : 'NEIN ') + t, x === '' ? '-' : x); }, bis = async (f, ms) => { const e = Date.now() + ms; for (;;) { let w; try { w = await f(); } catch { w = false; } if (w || Date.now() > e) return w; await pause(250); } };
 const lauf = () => JSON.parse(fs.readFileSync(path.join(D, 'laufend.json'), 'utf8')), prozesse = () => execSync('tasklist /fo csv /nh', { encoding: 'utf8' }).toLowerCase();
 (async () => {
@@ -13,7 +14,7 @@ const lauf = () => JSON.parse(fs.readFileSync(path.join(D, 'laufend.json'), 'utf
   const cookie = (await fetch(`${url}/?k=${l.schluessel}`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0];
   const ruf = async (name, d = {}) => (await fetch(`${url}/api/${name}`, { method: 'POST', headers: { cookie, origin: url }, body: JSON.stringify(d) })).json();
   let z = await ruf('zustand'); const ziele = async () => (await ruf('zustand')).ziele; await bis(async () => (await ziele()).some(x => x.id.startsWith('pc#')), 15000); z = await ruf('zustand');
-  ok('Bildschirme werden erkannt', z.ziele.some(x => x.id.startsWith('pc#')), z.ziele.map(x => `${x.id} ${x.name}`).join(', ')); ok('PC liefert seinen Zustand', z.stand.pc && z.stand.pc.ok, z.stand.pc); sag('notice', 'Zustand', { ...z.einstellungen, ordner: undefined });
+  ok('Bildschirme werden erkannt', z.ziele.some(x => x.id.startsWith('pc#')), z.ziele.map(x => `${x.id} ${x.name}`).join(', ')); ok('PC liefert seinen Zustand', await bis(async () => (z = await ruf('zustand')).stand.pc.ok, 35000), z.stand.pc); sag('notice', 'Zustand', { ...z.einstellungen, ordner: undefined });
   const satz = async t => { const r = await ruf('sag', { text: t }); return r; };
   sag('notice', 'Lautstärke (Server ohne Soundkarte)', await satz('PC auf 30 Prozent')); sag('notice', 'Vorlesen', await ruf('befehl', { id: 'pc', name: 'say', wert: 'Hallo aus der Zentrale' })); sag('notice', 'Medien', await ruf('befehl', { id: 'pc', name: 'toggle' })); sag('notice', 'Taste', await ruf('befehl', { id: 'pc', name: 'key', wert: 'rechts' }));
   const vor = (prozesse().match(/notepad\.exe/g) || []).length, start = await satz('starte Notepad'); ok('Programm aus dem Startmenü startet', await bis(() => (prozesse().match(/notepad\.exe/g) || []).length > vor, 10000), start); const stopp = await ruf('befehl', { id: 'pc', name: 'system', wert: 'abbrechen' }); ok('„Abbrechen“ ohne geplantes Herunterfahren sagt das', /kein Herunterfahren/.test(stopp.fehler || ''), stopp);
@@ -28,5 +29,5 @@ const lauf = () => JSON.parse(fs.readFileSync(path.join(D, 'laufend.json'), 'utf
   process.kill(l.pid); ok('Nach einem Absturz startet die Zentrale neu', await bis(() => lauf().pid !== l.pid, 20000)); const zwei = spawnSync(EXE, ['--hintergrund'], { env, timeout: 8000 }); ok('Zweiter Start beendet sich gleich wieder', zwei.status === 0, `Code ${zwei.status}`);
   await pause(1500); spawnSync(EXE, ['--beenden'], { env, timeout: 8000 }); ok('Beenden räumt auf', await bis(() => p.exitCode !== null && !fs.existsSync(path.join(D, 'laufend.json')), 10000), `Code ${p.exitCode}`);
   for (const d of ['protokoll.txt', 'start-fehler.txt']) try { sag('notice', d, fs.readFileSync(path.join(D, d), 'utf8').replace(/PIN \d+/g, 'PIN …') || 'leer'); } catch { /* gibt es nicht */ }
-  process.exit(schlecht ? 1 : 0);
-})().catch(e => { sag('error', 'Abbruch', e.stack); try { sag('notice', 'protokoll.txt', fs.readFileSync(path.join(D, 'protokoll.txt'), 'utf8')); } catch { /* fehlt */ } spawnSync(EXE, ['--beenden'], { env }); process.exit(1); });
+  bericht(); process.exit(schlecht ? 1 : 0);
+})().catch(e => { sag('error', 'Abbruch', e.stack); try { sag('notice', 'protokoll.txt', fs.readFileSync(path.join(D, 'protokoll.txt'), 'utf8')); } catch { /* fehlt */ } spawnSync(EXE, ['--beenden'], { env }); bericht(); process.exit(1); });

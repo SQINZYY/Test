@@ -98,7 +98,7 @@ class Hub extends EventEmitter {
         // Ein verlorenes Paket macht ein Gerät noch nicht „nicht erreichbar“
         if (fehler) { const n = (this.fehlerZahl.get(v.id) || 0) + 1; this.fehlerZahl.set(v.id, n); if (n >= 2) for (const g of gs) this.setzeStand(g.id, { ok: false }); }
       }),
-      this.pc.an && eins('pc', async () => { const vorher = this.pc.prozesse, st = await this.pc.stand(); this.setzeStand('pc', st); this.pruefeProgramme(vorher); }),
+      this.pc.an && eins('pc', async () => { const vorher = this.pc.prozesse, st = await this.pc.stand().catch(e => { if (this.pcFehler !== e.message) console.error('PC-Zustand:', this.pcFehler = e.message); throw e; }); this.setzeStand('pc', st); this.pruefeProgramme(vorher); }),
       ...(this.zuschauer ? (this.echos || []).slice(0, 6).map(g => eins(g.id, async () => { if (jetzt - (g.gelesen || 0) > 25e3 || (this.stand.get(g.id) || {}).playing) { g.gelesen = jetzt; this.setzeStand(g.id, await this.alexa.lies(g.ref)); } })) : [])
     ]);
   }
@@ -212,7 +212,7 @@ class Hub extends EventEmitter {
     if (!this.schirme.has(id)) return; const gid = `schirm/${id}`;
     this.setzeStand(gid, { ok: true, on: true, playing: !!s.playing, title: text(s.title, 200), artist: text(s.artist, 120), img: /^https?:\/\//.test(s.img || '') ? String(s.img).slice(0, 500) : '', pos: Math.max(0, +s.pos || 0), dur: Math.max(0, +s.dur || 0), vol: klemm(Math.round(+s.vol || 0), 0, 100), mute: !!s.mute, live: !!s.live });
     if (s.zuEnde) this.naechstes(gid).catch(() => {});
-    if (s.fehler) this.spielFehler(gid, s.fehler);
+    if (s.fehler) this.spielFehler(gid, s.fehler, +s.code || 0);
   }
   /** Dasselbe Lied in einer anderen Fassung (Lyrics, Audio …): mindestens zwei Drittel der Wörter im Titel müssen passen */
   async andereFassung(was) {
@@ -221,8 +221,8 @@ class Hub extends EventEmitter {
     return l.filter(x => { const da = new Set(woerter(`${x.titel} ${x.kanal || ''}`)); return x.id !== was.id && soll.filter(w => da.has(w)).length >= soll.length * 2 / 3; }).slice(0, 4);
   }
   /** Ein Video darf nicht eingebettet werden: am PC öffnen wir dann YouTube selbst, sonst eine andere Fassung */
-  async spielFehler(gid, art) {
-    const l = this.laeuft.get(gid); if (!l) return;
+  async spielFehler(gid, art, code) {
+    const l = this.laeuft.get(gid); if (!l) return; if (this.pc.an) console.error(`Abspielen ging nicht: ${l.was.art} ${l.was.id || l.was.url || ''} auf ${gid}: ${art} ${code || ''}`);
     if (art === 'gesperrt' && l.ersatz && l.ersatz.length) { const [n, ...rest] = l.ersatz; return this.starteAuf(gid, n, { warten: l.warten, ersatz: rest }).catch(() => {}); }
     if (art === 'gesperrt' && /^schirm\/player\d+$/.test(gid) && l.was.art === 'youtube' && this.pc.an) {
       this.pc.schliesseSpieler(+gid.slice(13)); this.schirmWeg(gid.slice(7));

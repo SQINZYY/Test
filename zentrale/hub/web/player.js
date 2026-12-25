@@ -37,7 +37,7 @@
           events: {
             onReady: function () { if (meine !== nr) return; ytBereit = true; yt.setVolume(laut); if (stumm) yt.mute(); yt.playVideo(); setTimeout(function () { if (meine === nr && !gestartet) { var z = yt.getPlayerState(); if (z !== 1 && z !== 3 && z !== 0) tipp(true); } }, 4000); },
             onStateChange: function (e) { if (meine !== nr) return; if (e.data === 1) { gestartet = true; tipp(false); } if (e.data === 0) stand({ playing: false, zuEnde: true }); else stand(); },
-            onError: function (e) { if (meine !== nr) return; stand({ playing: false, fehler: [100, 101, 150, 153].indexOf(e.data) >= 0 ? 'gesperrt' : 'fehler' }); }
+            onError: function (e) { if (meine !== nr) return; stand({ playing: false, fehler: [100, 101, 150, 153].indexOf(e.data) >= 0 ? 'gesperrt' : 'fehler', code: e.data }); }
           }
         });
       });

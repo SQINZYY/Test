@@ -56,6 +56,7 @@ const F = {
   'PC in 30 Minuten herunterfahren': [{ tun: 'spaeter', s: 1800, text: 'pc herunterfahren' }],
   'PC neu starten': [{ tun: 'befehl', id: 'pc', name: 'system', wert: 'neustart' }],
   'Sperr den PC': [{ tun: 'befehl', id: 'pc', name: 'system', wert: 'sperren' }],
+  'PC auf 30 Prozent': [{ tun: 'befehl', id: 'pc', name: 'vol', wert: 30 }],
   'PC stumm': [{ tun: 'befehl', id: 'pc', name: 'mute', wert: true }],
   'Öffne Steam': [{ tun: 'programm', id: 'pc', name: 'steam' }],
   // Alexa, Durchsage, Szenen, Zeit

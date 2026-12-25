@@ -251,6 +251,8 @@ function einSatz(roh, welt, vorher) {
   // ---- Licht und Schalter
   const lichter = geraete.filter(g => g.caps.dim || g.caps.ct || g.caps.color);
   if (lichter.length) { const l = licht(rest, lichter); if (l && !(AUS.test(rest) && zahlIn(rest) === null)) return l; }
+  // „PC auf 30 Prozent“: Was kein Licht ist, hat nur die Lautstärke
+  const prozent = /^(?:auf )?\d{1,3} ?(?:%|prozent)$/.test(rest.trim()) && zahlIn(rest); if (prozent !== false && prozent <= 100 && geraete.every(g => g.caps.vol && !g.caps.dim)) return geraete.map(g => ({ tun: 'befehl', id: g.id, name: 'vol', wert: prozent }));
   const schaltbar = geraete.filter(g => !(g.caps || {}).nurAbspielen || geraete.length === 1);
   const kannSchalten = schaltbar.filter(g => g.kind !== 'pc' && g.typ !== 'alexa');
   if (AUS.test(rest) || AUS.test(t.split(' ').pop())) return kannSchalten.length ? [{ tun: 'setze', ids: kannSchalten.map(g => g.id), ch: { on: false } }] : null;
