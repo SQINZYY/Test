@@ -98,4 +98,11 @@ jobs:
           $ANDROID_HOME/platform-tools/adb devices; tail -15 emulator.log
           timeout 20 $ANDROID_HOME/platform-tools/adb shell 'settings put global window_animation_scale 0; input keyevent 82'
       - name: App bedienen
-        run: node zentrale/tools/app-test.js paket/Zentrale.apk
+        run: mkdir -p bilder && BILDER=bilder node zentrale/tools/app-test.js paket/Zentrale.apk
+      - name: Bilder vom Handy
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-bilder
+          path: bilder/
+          retention-days: 7
