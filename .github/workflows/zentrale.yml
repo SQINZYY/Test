@@ -1,6 +1,6 @@
 name: Zentrale prüfen
 
-# Baut Windows-Paket und App und prüft beides: auf echtem Windows (mit Edge, YouTube-Suche, Radio, Wetter) und in einem Android-Emulator.
+# Baut Windows-Paket und App und prüft beides: auf echtem Windows (mit Edge, YouTube-Suche, Radio, Wetter) und in Android-Emulatoren: ohne PC, mit PC und als Fernseher.
 # Ergebnisse stehen als Hinweise (Annotations) in der Zusammenfassung des Laufs.
 on:
   push:
@@ -82,11 +82,12 @@ jobs:
       matrix:
         include:
           - { art: ohne PC, test: app-allein-test.js }
+          - { art: echtes ARM-Paket, test: app-allein-test.js, abis: arm64-v8a armeabi-v7a } # der Emulator übersetzt ARM
           - { art: mit PC, test: app-test.js }
           - { art: Fernseher, test: app-tv-test.js }
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lld llvm && python3 -m venv v && v/bin/pip install -q cryptography && PATH=$PWD/v/bin:$PATH ABIS=x86_64 ./zentrale/tools/baue-app.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lld llvm && python3 -m venv v && v/bin/pip install -q cryptography && PATH=$PWD/v/bin:$PATH ABIS="${{ matrix.abis || 'x86_64' }}" ./zentrale/tools/baue-app.sh
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: zentrale/hub
       - name: Emulator starten
@@ -109,6 +110,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: app-bilder-${{ matrix.test }}
+          name: app-bilder-${{ strategy.job-index }}
           path: bilder/
           retention-days: 7
