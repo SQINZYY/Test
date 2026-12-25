@@ -4,15 +4,18 @@
  * node app-allein-test.js <Zentrale.apk>
  * GEDULD=6 KURZ=1: für das ARM-Paket, das der Emulator übersetzen muss. Das ist sehr langsam, darum nur Start, Oberfläche, Licht und Internet.
  */
-const A = require('./attrappen.js'), { P, auf, pause, adb, sh, sag, ok, bis, baum, texte, siehe, tipp, foto, protokoll, los } = require('./emulator.js'), WIRT = '10.0.2.2';
+const A = require('./attrappen.js'), { P, auf, pause, adb, sh, sag, ok, bis, baum, texte, siehe, tipp, foto, protokoll, warum, los } = require('./emulator.js'), WIRT = '10.0.2.2';
 los(async () => {
   const licht = await A.keylight({ name: 'Key Light', an: 0 }), B = 'http://127.0.0.1:18490'; let cookie = '';
   const api = async (name, d = {}) => { const r = await fetch(`${B}/api/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(d), signal: AbortSignal.timeout(90000) }); const c = r.headers.get('set-cookie'); if (c) cookie = c.split(';')[0]; return r.json(); }, info = () => fetch(B + '/api/info', { signal: AbortSignal.timeout(process.env.KURZ ? 15000 : 2500) }).then(r => r.json());
   const pid = async () => (await sh('pidof', P + ':kern').catch(() => '')).trim();
+  await sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); // „Pixel Launcher antwortet nicht“ verdeckt sonst alles
   await adb('install', '-r', process.argv[2]); await adb('forward', 'tcp:18490', 'tcp:8440'); await adb('logcat', '-c'); const t0 = Date.now(); await sh('am', 'start', '-W', '-n', auf);
   const i = await bis(info, 45000, 200), start = Date.now() - t0; if (!ok('Die Zentrale startet im Handy', i && i.wo === 'handy', i ? `nach ${start} ms, Version ${i.version}` : await protokoll(60))) throw new Error('Ohne Kern geht nichts weiter');
   if (process.env.KURZ && /nicht geklappt/.test(texte(await baum()))) await tipp(/Noch einmal starten/);
-  let b = await siehe(/Geräte suchen/, 30000); ok('Die Oberfläche ist ohne PC, ohne PIN und ohne Adresse da', b, texte(b || await baum()).slice(0, 600)); await foto('start');
+  let b = await siehe(/Geräte suchen/, 30000);
+  // Im Emulator mit Google-Diensten starten die sich anfangs neu, und Android beendet jede App mit, die sie gerade benutzt. Nur dann: noch einmal antippen
+  for (let n = 0; !b && n < 3 && /in dying proc com\.google\.android\.gms/.test(await warum()); n++) { sag('notice', 'Play-Dienste starteten neu, App noch einmal geöffnet', await warum()); await adb('logcat', '-c'); await sh('am', 'start', '-W', '-n', auf); b = await siehe(/Geräte suchen/, 45000); } ok('Die Oberfläche ist ohne PC, ohne PIN und ohne Adresse da', b, texte(b || await baum()).slice(0, 600)); await foto('start');
   await tipp(/^\s*Mehr\s*$/); b = await siehe(/\b\d{6}\b/, 15000); const pin = (/\b(\d{6})\b/.exec(texte(b)) || [])[1]; await foto('mehr'); ok('PIN für weitere Geräte steht unter „Mehr“', pin, texte(b || await baum()).slice(0, 1500));
   const k = await api('koppeln', { pin, name: 'Prüfer', art: 'handy' }), z = await api('zustand'); ok('Anmelden und Zustand lesen', k.ok && z.einstellungen, JSON.stringify(z.einstellungen || k)); ok('Eigene WLAN-Adresse erkannt', /http:\/\/(10|192\.168|172)\./.test(z.einstellungen.adresse), z.einstellungen.adresse);
   ok('Fremde Apps kommen ohne Anmeldung nicht hinein', (await fetch(B + '/api/zustand', { method: 'POST', headers: { 'X-Zentrale': 'jarvis' }, body: '{}' }).then(r => r.json())).anmelden);
