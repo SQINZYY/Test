@@ -30,14 +30,15 @@ let nr = 0; const foto = async name => { try { await sh('screencap', '-p', '/sdc
   const ablauf = async n => (await adb('logcat', '-d', '-v', 'time')).split('\n').filter(z => (z.includes(P) || /chromium|AwBrowser|cr_|WebView|libc +\(|F\/DEBUG|lowmemory|am_|Zentrale/.test(z)) && !/uiautomator|AccessibilityNode|BackupManager|AppsFilter|PackageManager/.test(z)).slice(-n).map(z => z.slice(6, 330)).join('\n');
   const vorn = async () => { const t = await sh('dumpsys', 'activity', 'activities').catch(() => ''); return (/(?:topResumedActivity|mResumedActivity)[^\n]*? ([\w.]+\/[\w.]+)/.exec(t) || ['', '?'])[1]; };
   await starteApp(); b = await siehe(/Filmabend/, 25000); ok('Nach „Zurück“ wieder angetippt: sofort wieder da', b, b ? '-' : texte(await baum()).slice(0, 200) + '\n' + await ablauf(25));
-  await sh('am', 'force-stop', P); await pause(1500); await adb('logcat', '-c'); const start = (await starteApp()).replace(/\s+/g, ' '), verlauf = []; for (let i = 0; i < 8; i++) { verlauf.push(`${await vorn()} pid ${(await sh('pidof', P).catch(() => 'keine')).trim()}`); await pause(500); }
-  b = await siehe(/Filmabend/, 25000); await foto('neustart'); ok('Beim nächsten Start ist sie gleich verbunden', b, b ? '-' : `${start}\nvorn: ${verlauf.join(' > ')}\n${await ablauf(45)}`);
-  // Der Alltagsfall gleich mehrmals: App ganz beendet, PC an, antippen
-  const male = []; for (let i = 0; i < 5; i++) {
-    await sh('am', 'force-stop', P); await pause(1000); await adb('logcat', '-c'); await starteApp(); b = await siehe(/Filmabend/, 12000); await pause(1500);
-    male.push(`${b ? 'da' : 'WEG'} · vorn ${await vorn()} · ${(await ablauf(400)).split('\n').filter(z => /Browser-Teil|has died|Killing|Force finishing|F\/libc|F\/DEBUG|F\/chromium|crash|Finishing/i.test(z)).slice(0, 6).join(' || ') || 'nichts Auffälliges'}`);
+  // Der Alltagsfall gleich sechsmal: App ganz beendet, PC an, antippen
+  const male = []; let play = 0; while (male.length < 6) {
+    await sh('am', 'force-stop', P); await pause(1000); await adb('logcat', '-c'); await starteApp(); b = await siehe(/Filmabend/, 20000); await pause(1500); const oben = await vorn(), da = b && oben.startsWith(P + '/'); if (da) { male.push('da'); continue; }
+    const a = await ablauf(400), grund = a.split('\n').filter(z => /Browser-Teil|has died|Killing|Force finishing|F\/libc|F\/DEBUG|F\/chromium|crash/i.test(z)).slice(0, 6).join(' || ');
+    // Starten sich die Google-Play-Dienste neu (im frischen Emulator üblich), beendet Android jede App mit, die sie gerade benutzt. Dafür kann die App nichts: diesen Start wiederholen
+    if (/Killing \d+:de\.zentrale\.app.*in dying proc com\.google\.android\.gms/.test(a) && play++ < 3) { sag('notice', 'Play-Dienste starteten neu, Start wiederholt', grund); continue; }
+    await foto('neustart'); male.push(`WEG · vorn ${oben} · ${texte(await baum()).slice(0, 250)} · ${grund || 'nichts Auffälliges'}`);
   }
-  ok('Fünfmal ganz neu gestartet, fünfmal da', male.every(z => z.startsWith('da') && z.includes(P + '/')), male.join('\n'));
+  ok('Sechsmal ganz neu gestartet, sechsmal gleich verbunden', male.every(z => z === 'da'), male.join('\n'));
   await sh('am', 'force-stop', P); v.server.ende(); await pause(1500); await sh('am', 'start', '-W', '-n', auf); b = await siehe(/antwortet nicht/, 25000); ok('Ist der PC aus, sagt sie das und bietet Aufwecken an', b && /aufwecken/.test(texte(b)), texte(b || await baum()).slice(0, 500));
   const log = await adb('logcat', '-d', '-v', 'brief', 'AndroidRuntime:E', '*:S'); ok('Kein Absturz im Protokoll', !/Process: de\.zentrale\.app/.test(log), log.slice(0, 2500));  bericht(); process.exit(schlecht ? 1 : 0);
 })().catch(async e => { sag('error', 'Abbruch', e.stack); await foto('abbruch'); try { sag('notice', 'Protokoll', await adb('logcat', '-d', '-t', '60', 'AndroidRuntime:E', 'chromium:I', '*:S')); } catch { /* egal */ } bericht(); process.exit(1); });
