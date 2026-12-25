@@ -167,6 +167,14 @@ public class MainActivity extends Activity {
             haupt.post(new Runnable() { @Override public void run() { if (isFinishing() || allein()) return; if (da) oeffne(adresse); else zeigeSuche(); } });
         } }.start();
     }
+    /** Gewechselt wird erst, wenn der PC antwortet. Den vom letzten Mal nimmt sie gleich wieder. */
+    private void zumPc() {
+        final String adresse = merk.getString("adresse", ""); if (adresse.isEmpty()) { zeigeSuche(); return; }
+        new Thread() { @Override public void run() {
+            final boolean da = Funk.antwortet(adresse);
+            haupt.post(new Runnable() { @Override public void run() { if (isFinishing() || !allein()) return; if (da) nimmPc(adresse); else zeigeSuche(); } });
+        } }.start();
+    }
     private void oeffne(String adresse) { suchlauf++; startlauf++; sucht = false; host = adresse; web.loadUrl("http://" + adresse + (fernseher ? "/tv" : "/")); }
     private void zeigeSuche() { host = ""; sucht = true; zeigeWarten(false); web.loadUrl(LOKAL); }
     private void suche(final int ms) {
@@ -196,7 +204,7 @@ public class MainActivity extends Activity {
     private void auftrag(Uri u, boolean lokal) {
         String was = String.valueOf(u.getHost());
         if (was.equals("sprich") && !lokal) sprich();
-        else if (was.equals("pc") && !lokal) zeigeSuche(); // gewechselt wird erst, wenn der PC gefunden ist
+        else if (was.equals("pc") && !lokal) zumPc();
         else if (was.equals("allein")) { String c = u.getQueryParameter("code"); if (c != null && c.matches("[0-9a-f]{8,64}") && !lokal) umzug = host + "/" + c; wechsle("allein"); }
         else if (was.equals("dateien") && !lokal) {
             ArrayList<String> fehlt = new ArrayList<String>();

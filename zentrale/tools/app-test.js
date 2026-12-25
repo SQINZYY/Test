@@ -17,9 +17,12 @@ const tipp = async (re, b) => {
   await sh('input', 'tap', ...m); await pause(700);
 };
 let nr = 0; const foto = async name => { try { await sh('screencap', '-p', '/sdcard/b.png'); await adb('pull', '/sdcard/b.png', `${process.env.BILDER || '.'}/${String(++nr).padStart(2, '0')}-${name}.png`); } catch { /* nur zur Ansicht */ } };
+// Zu einem Knopf weiter unten auf der Seite rollen
+const rolle = async re => { for (let i = 0; i < 9; i++) { const b = await baum(), m = mitte(b, re); if (m && +m[1] < 1750) return b; await sh('input', 'swipe', '540', '1500', '540', '900', '300'); await pause(500); } return ''; };
 (async () => {
-  const v = await starte({ port: 8440 }), P = 'de.zentrale.app', auf = P + '/.MainActivity'; await adb('install', '-r', process.argv[2]); await adb('logcat', '-c');
-  await sh('am', 'start', '-W', '-n', auf); let b = await siehe(/suche deine Zentrale|Nichts gefunden|Noch einmal/i, 40000); ok('App startet und sucht die Zentrale', b, texte(b).slice(0, 500)); b = await siehe(/Noch einmal suchen/, 25000); ok('Ohne Fund erklärt sie, was zu tun ist', b, texte(b).slice(0, 700)); await foto('suche');
+  const v = await starte({ port: 8440 }), P = 'de.zentrale.app', auf = P + '/.MainActivity'; await adb('install', '-r', process.argv[2]); await sh('pm', 'clear', P); await adb('logcat', '-c');
+  await sh('am', 'start', '-W', '-n', auf); let b = await siehe(/läuft schon auf meinem PC/, 45000); ok('Frisch installiert läuft sie ohne PC und bietet ihn an', b, texte(b || await baum()).slice(0, 500)); await tipp(/läuft schon auf meinem PC/, b);
+  b = await siehe(/suche deinen PC|Nichts gefunden|Noch einmal/i, 40000); ok('Auf Wunsch sucht sie den PC', b, texte(b).slice(0, 500)); b = await siehe(/Noch einmal suchen/, 25000); ok('Ohne Fund erklärt sie, was zu tun ist', b, texte(b).slice(0, 700)); await foto('suche');
   await tipp(/EditText/, b); await sh('input', 'text', '10.0.2.2:1'); await sh('input', 'keyevent', '66'); b = await siehe(/Keine Antwort/, 15000); ok('Falsche Adresse wird erklärt', b, texte(b || await baum()).slice(0, 400));
   await tipp(/EditText/, b); for (let i = 0; i < 12; i++) await sh('input', 'keyevent', '67'); await sh('input', 'text', '10.0.2.2'); await sh('input', 'keyevent', '66'); b = await siehe(/PIN ein|6-stellige/, 25000); ok('Adresse von Hand führt zur PIN', b, texte(b || await baum()).slice(0, 500)); await foto('pin'); await tipp(/EditText/, b); await sh('input', 'text', v.hub.konf.pin); await sh('input', 'keyevent', '66');
   b = await siehe(/Filmabend/, 25000); ok('Mit der PIN ist die Oberfläche da', b, texte(b || await baum()).slice(0, 700)); await foto('zimmer');
@@ -39,6 +42,14 @@ let nr = 0; const foto = async name => { try { await sh('screencap', '-p', '/sdc
     await foto('neustart'); male.push(`WEG · vorn ${oben} · ${texte(await baum()).slice(0, 250)} · ${grund || 'nichts Auffälliges'}`);
   }
   ok('Sechsmal ganz neu gestartet, sechsmal gleich verbunden', male.every(z => z === 'da'), male.join('\n'));
+  // Hin und her: ohne PC weiter und die Geräte mitnehmen, dann zurück zum PC
+  await tipp(/^\s*Mehr\b/); b = await rolle(/Umschalten und Geräte/); await foto('ohne-pc'); await tipp(/Umschalten und Geräte/, b); b = await siehe(/Key Light links/, 45000); await pause(1500); ok('„Ohne PC nutzen“ nimmt Geräte und Szenen mit', b, texte(b || await baum()).slice(0, 600)); await foto('umgezogen');
+  // Die nachgemachten Geräte haben die Adresse 127.0.0.1. Damit das Handy sie erreicht, leitet adb diese Anschlüsse auf diesen Rechner um
+  for (const x of v.hub.konf.verbindungen) for (const p of [x.port, x.infoPort, x.wsPort]) if (p) await adb('reverse', `tcp:${p}`, `tcp:${p}`);
+  const vorher = v.lichter[0].on; await tipp(/^\s*Key Light links: /); ok('… und das Handy steuert sie jetzt selbst', await (async () => { for (let i = 0; i < 20 && v.lichter[0].on === vorher; i++) await pause(300); return v.lichter[0].on !== vorher; })(), JSON.stringify(v.lichter));
+  await tipp(/^\s*Mehr\b/); b = await rolle(/^Mit dem PC verbinden|Mit dem PC verbinden .*Button/); await tipp(/Mit dem PC verbinden .*Button/, b); await tipp(/^\s*Mehr\b/); b = await rolle(/Umschalten und Geräte/); ok('Zurück zum PC, ohne neue PIN', b, texte(b || await baum()).slice(0, 500));
+  // So sieht es für alle aus, die die App schon hatten: Adresse gemerkt, aber noch nie gewählt
+  await adb('root').catch(() => {}); await pause(2500); await adb('wait-for-device'); await sh('am', 'force-stop', P); await sh(`sed -i '/name="art"/d' /data/data/${P}/shared_prefs/zentrale.xml`); await starteApp(); b = await siehe(/Mit oder ohne PC/, 20000); ok('Nach der Aktualisierung fragt sie einmal', b && /Ohne PC/i.test(texte(b)) && /Mit PC/i.test(texte(b)), texte(b || await baum()).slice(0, 500)); await foto('frage'); await tipp(/^Mit PC/i, b); b = await siehe(/Filmabend/, 25000); ok('„Mit PC“ führt wie gewohnt hinein', b, texte(b || await baum()).slice(0, 300));
   await sh('am', 'force-stop', P); v.server.ende(); await pause(1500); await sh('am', 'start', '-W', '-n', auf); b = await siehe(/antwortet nicht/, 25000); ok('Ist der PC aus, sagt sie das und bietet Aufwecken an', b && /aufwecken/.test(texte(b)), texte(b || await baum()).slice(0, 500));
   const log = await adb('logcat', '-d', '-v', 'brief', 'AndroidRuntime:E', '*:S'); ok('Kein Absturz im Protokoll', !/Process: de\.zentrale\.app/.test(log), log.slice(0, 2500));  bericht(); process.exit(schlecht ? 1 : 0);
 })().catch(async e => { sag('error', 'Abbruch', e.stack); await foto('abbruch'); try { sag('notice', 'Protokoll', await adb('logcat', '-d', '-t', '60', 'AndroidRuntime:E', 'chromium:I', '*:S')); } catch { /* egal */ } bericht(); process.exit(1); });

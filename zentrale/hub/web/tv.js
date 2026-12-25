@@ -1,10 +1,11 @@
-/* Die Zentrale auf dem Fernseher und der Player am PC (/spieler). Altes JavaScript, damit es auch auf Fernsehern von 2017 läuft. */
+/* Die Zentrale auf dem Fernseher und der Player am PC (/spieler). Auf Android-Fernsehern läuft sie auch ganz ohne PC und Handy.
+   Altes JavaScript, damit es auch auf Fernsehern von 2017 läuft. */
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); }, B = document.body, nurPlayer = location.pathname === '/spieler', S = { geraete: [], stand: {}, szenen: [], favoriten: [], zuletzt: [], einstellungen: {} };
-  var ws = null, ich = null, wetter = null, reihe = 0, spalten = [0, 0], schlafUhr, infoUhr, sp;
+  var ws = null, ich = null, wetter = null, reihe = 0, spalten = [0, 0, 0], schlafUhr, infoUhr, sp;
   var zwei = function (n) { return (n < 10 ? '0' : '') + n; }, zeit = function (s) { s = Math.max(0, Math.round(s || 0)); var h = Math.floor(s / 3600); return (h ? h + ':' + zwei(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + zwei(s % 60); };
-  function frag(art, name, daten, fertig) { var x = new XMLHttpRequest(); x.open(art, '/api/' + name); x.timeout = 20000; x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* leer */ } if (fertig) fertig(j); if (j.fehler && art === 'POST') hinweis(j.fehler); }; x.onerror = x.ontimeout = function () { if (fertig) fertig(null); }; x.send(daten ? JSON.stringify(daten) : null); }
+  function frag(art, name, daten, fertig) { var x = new XMLHttpRequest(); x.open(art, '/api/' + name); x.timeout = 60000; x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* leer */ } if (fertig) fertig(j); if (j.fehler && art === 'POST') hinweis(j.fehler); }; x.onerror = x.ontimeout = function () { if (fertig) fertig(null); }; x.send(daten ? JSON.stringify(daten) : null); }
 
   // ---------- Anmelden ----------
   function start() {
@@ -39,6 +40,31 @@
   window.addEventListener('popstate', function () { if (!$('#player').hidden) beende(); });
   $('#schutz').onclick = function () { sp.toggle(); zeigeInfo(); };
 
+  // ---------- Einrichten mit der Fernbedienung (nur, wenn die Zentrale auf diesem Fernseher selbst läuft) ----------
+  var menue = null, app = /ZentraleApp\/[2-9]/.test(navigator.userAgent); function selbst() { return S.ich && S.ich.lokal && S.einstellungen.wo === 'tv'; }
+  function zeigeMenue(m) { menue = m; m.i = m.i || 0; maleMenue(); }
+  function maleMenue() { var e = $('#menue'); e.hidden = !menue; if (!menue) { e.innerHTML = ''; return; } e.innerHTML = '<h1>' + sicher(menue.titel) + '</h1>' + (menue.html || '') + '<ul>' + menue.punkte.map(function (p, i) { return '<li data-m="' + i + '" class="' + (i === menue.i ? 'da' : '') + '">' + sicher(p.t) + (p.u ? '<small>' + sicher(p.u) + '</small>' : '') + '</li>'; }).join('') + '</ul>'; var a = e.querySelector('li.da'); if (a) e.scrollTop = Math.max(0, a.offsetTop - window.innerHeight * 0.6); }
+  var fertig = { t: 'Fertig', f: function () { menue = null; maleMenue(); wach(); } };
+  function sucheGeraete() {
+    zeigeMenue({ titel: 'Ich suche im WLAN', html: '<p>Das dauert etwa 15 Sekunden. Schalte Lampen und Lautsprecher ein.</p><div class="laeuft"><i></i></div>', punkte: [] }); var meins = menue;
+    frag('POST', 'suchen', {}, function (r) {
+      if (menue !== meins) return; var l = (r && r.funde) || [];
+      zeigeMenue({ titel: l.length ? 'Gefunden' : 'Nichts gefunden', html: l.length ? '<p>Mit OK verbinden.</p>' : '<p>Sind die Geräte an und im selben WLAN wie der Fernseher?</p>', punkte: l.map(function (f) {
+        var hand = f.typ === 'ha' || f.typ === 'hue', p = { t: f.name || f.art, u: f.art + (f.schon ? ' · Verbunden' : hand ? ' · Das richtest du am Handy ein, siehe „Handy dazuholen“' : ''), f: function () {
+          if (f.schon || hand || p.an) return; p.an = true; p.u = f.typ === 'samsung' || f.typ === 'lg' ? 'Verbinde … Schau auf das Gerät und wähle „Zulassen“' : 'Verbinde …'; maleMenue();
+          frag('POST', 'verbinde', f, function (a) { p.an = false; f.schon = !!(a && a.ok); p.u = f.schon ? 'Verbunden' : (a && a.fehler) || 'Das hat nicht geklappt. Noch einmal mit OK.'; if (menue && menue.punkte.indexOf(p) >= 0) maleMenue(); });
+        } }; return p;
+      }).concat([{ t: 'Noch einmal suchen', f: sucheGeraete }, fertig]) });
+    });
+  }
+  function handyDazu() {
+    var z = S.zugang || {}, a = (S.einstellungen.adresse || '').replace('http://', ''); zeigeMenue({ titel: 'Handy dazuholen', html: '<div class="qr"></div><p>Halte die Kamera deines Handys auf den Code. Oder öffne dort im Browser <b>' + sicher(a) + '</b> und gib die PIN <b>' + sicher(z.pin) + '</b> ein.</p><p>Danach steuerst du alles vom Handy aus, suchst dort Songs und Videos und richtest Szenen ein.</p>', punkte: [fertig] });
+    var x = new XMLHttpRequest(); x.open('POST', '/api/qr'); x.onload = function () { var q = $('#menue .qr'); if (q && /^<svg/.test(x.responseText)) { menue.html = menue.html.replace('<div class="qr"></div>', '<div class="qr">' + x.responseText + '</div>'); maleMenue(); } }; x.send('{}');
+  }
+  var TUN = { suchen: ['Geräte suchen', sucheGeraete], handy: ['Handy dazuholen', handyDazu], pc: ['PC verbinden', function () { location.href = 'zentrale-app://pc'; }] };
+  function maleZurueck() { if (!$('#durchsage').hidden) { $('#durchsage').hidden = true; return true; } if (!$('#player').hidden) { beende(); return true; } if (menue) { menue = null; maleMenue(); wach(); return true; } return false; }
+  window.zentraleZurueck = maleZurueck;
+
   // ---------- Startseite ----------
   var hinweisUhr; function hinweis(t) { var h = $('#hinweis'); h.textContent = t; h.hidden = false; clearTimeout(hinweisUhr); hinweisUhr = setTimeout(function () { h.hidden = true; }, 6000); }
   function tick() {
@@ -48,7 +74,7 @@
   }
   function dinge() {
     var licht = S.geraete.filter(function (g) { return !g.versteckt && !g.caps.nurAbspielen && g.typ !== 'pc' && g.typ !== 'alexa' && g.typ !== 'schirm' && g.kind !== 'tv'; }), schon = {}, filme = S.favoriten.concat(S.zuletzt).filter(function (w) { var k = w.id || w.url; if (schon[k] || w.art === 'seite') return false; schon[k] = 1; return true; });
-    return [S.szenen.slice(0, 8).map(function (s) { return { s: s }; }).concat(licht.slice(0, 16).map(function (g) { return { g: g }; })), filme.slice(0, 16).map(function (w) { return { w: w }; })].filter(function (r) { return r.length; });
+    return [S.szenen.slice(0, 8).map(function (s) { return { s: s }; }).concat(licht.slice(0, 16).map(function (g) { return { g: g }; })), filme.slice(0, 16).map(function (w) { return { w: w }; }), selbst() ? ['suchen', 'handy'].concat(app ? ['pc'] : []).map(function (t) { return { t: t }; }) : []].filter(function (r) { return r.length; });
   }
   var alt = {}; function setze(id, h) { if (alt[id] !== h) { alt[id] = h; $(id).innerHTML = h; } }
   function sicher(t) { var d = document.createElement('i'); d.textContent = t == null ? '' : t; return d.innerHTML.replace(/"/g, '&quot;'); }
@@ -60,6 +86,7 @@
     setze('#regale', d.map(function (r, y) { return '<div class="regal">' + r.map(function (x, i) {
       var da = y === reihe && i === (spalten[y] || 0) ? ' da' : '', p = ' data-y="' + y + '" data-x="' + i + '"';
       if (x.s) return '<div class="ding kachel' + da + '"' + p + ' style="background:' + sicher(R.zuHex(R.misch(R.ausHex(x.s.farbe || '#6d5a60'), [36, 28, 31], 0.6))) + '"><b>' + sicher(x.s.name) + '</b><small>Szene</small></div>';
+      if (x.t) return '<div class="ding kachel tu' + da + '"' + p + '><b>' + TUN[x.t][0] + '</b><small>Einrichten</small></div>';
       if (x.w) return '<div class="ding film' + da + '"' + p + '>' + (x.w.bild ? '<img src="' + sicher(x.w.bild) + '" alt="">' : '<img alt="">') + '<b>' + sicher(x.w.titel) + '</b></div>';
       var s = S.stand[x.g.id] || {}, an = s.on && s.ok !== false, f = an && (x.g.caps.dim || x.g.caps.color) ? R.zuHex(R.misch(R.ausHex(R.farbe(s)), [255, 255, 255], 0.38)) : '';
       return '<div class="ding kachel' + (f ? ' hell' : '') + da + '"' + p + (f ? ' style="background:' + f + '"' : an ? ' style="background:#6b525a"' : '') + '><b>' + sicher(x.g.name) + '</b><small>' + (s.ok === false ? 'Nicht erreichbar' : an ? (x.g.caps.dim && s.bri ? s.bri + ' %' : 'An') : 'Aus') + '</small></div>';
@@ -68,9 +95,9 @@
   function rolle() { var r = document.querySelectorAll('.regal'), i; for (i = 0; i < r.length; i++) { var a = r[i].children[spalten[i] || 0]; if (a) r[i].style.transform = 'translateX(' + -Math.max(0, a.offsetLeft - window.innerWidth * 0.3) + 'px)'; } }
   function wach() { B.classList.add('wach'); clearTimeout(schlafUhr); schlafUhr = setTimeout(function () { B.classList.remove('wach'); }, 45000); }
   function waehle(x) {
-    if (!x) return; if (x.s) { hinweis(x.s.name); frag('POST', 'szene', { id: x.s.id }, function (r) { if (r && r.text) hinweis(r.text); }); } else if (x.w) frag('POST', 'spiele', { was: x.w, ziel: 'schirm/' + ich, art: 'video' }); else { var s = S.stand[x.g.id] || {}; frag('POST', 'setze', { id: x.g.id, on: !(s.on && s.ok !== false) }); }
+    if (!x) return; if (x.t) TUN[x.t][1](); else if (x.s) { hinweis(x.s.name); frag('POST', 'szene', { id: x.s.id }, function (r) { if (r && r.text) hinweis(r.text); }); } else if (x.w) frag('POST', 'spiele', { was: x.w, ziel: 'schirm/' + ich, art: 'video' }); else { var s = S.stand[x.g.id] || {}; frag('POST', 'setze', { id: x.g.id, on: !(s.on && s.ok !== false) }); }
   }
-  document.addEventListener('click', function (e) { var a = e.target; while (a && !(a.getAttribute && a.getAttribute('data-y'))) a = a.parentNode; if (B.classList.contains('wach') && a) { reihe = +a.getAttribute('data-y'); spalten[reihe] = +a.getAttribute('data-x'); male(); waehle(dinge()[reihe][spalten[reihe]]); } wach(); });
+  document.addEventListener('click', function (e) { var a = e.target, m = e.target; if (menue) { while (m && !(m.getAttribute && m.getAttribute('data-m'))) m = m.parentNode; if (m) { menue.i = +m.getAttribute('data-m'); menue.punkte[menue.i].f(); } return; } while (a && !(a.getAttribute && a.getAttribute('data-y'))) a = a.parentNode; if (B.classList.contains('wach') && a) { reihe = +a.getAttribute('data-y'); spalten[reihe] = +a.getAttribute('data-x'); male(); waehle(dinge()[reihe][spalten[reihe]]); } wach(); });
   document.addEventListener('mousemove', function () { if ($('#player').hidden) wach(); else zeigeInfo(); });
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode, ok = k === 13 || k === 32, zurueck = k === 27 || k === 8 || k === 461 || k === 10009;
@@ -79,6 +106,7 @@
       if (ok || k === 10252 || k === 179) sp.toggle(); else if (k === 415) sp.play(); else if (k === 19) sp.pause(); else if (k === 37 || k === 412) sp.spring(-10); else if (k === 39 || k === 417) sp.spring(10); else if (k === 38) sp.vol(Math.min(100, sp.letzter.vol + 5)); else if (k === 40) sp.vol(Math.max(0, sp.letzter.vol - 5)); else if (zurueck || k === 413) beende(); else return;
       e.preventDefault(); zeigeInfo(); return;
     }
+    if (menue) { if (zurueck) maleZurueck(); else if (k === 38 || k === 40) { menue.i = Math.max(0, Math.min(menue.punkte.length - 1, menue.i + (k === 38 ? -1 : 1))); maleMenue(); } else if (ok && menue.punkte[menue.i]) menue.punkte[menue.i].f(); else return; e.preventDefault(); return; }
     if (nurPlayer) return; var d = dinge(), warWach = B.classList.contains('wach'); if (zurueck) { if (warWach) { B.classList.remove('wach'); e.preventDefault(); } return; }
     if (!d.length || !(ok || (k >= 37 && k <= 40))) return; e.preventDefault(); wach(); if (!warWach) return;
     var x = spalten[reihe] || 0; if (k === 37) spalten[reihe] = Math.max(0, x - 1); else if (k === 39) spalten[reihe] = Math.min(d[reihe].length - 1, x + 1); else if (k === 38) reihe = Math.max(0, reihe - 1); else if (k === 40) reihe = Math.min(d.length - 1, reihe + 1); else waehle(d[reihe][x]); male();

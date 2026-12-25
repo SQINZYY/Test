@@ -74,9 +74,16 @@ jobs:
         shell: bash
 
   app:
-    name: Android
+    name: Android ${{ matrix.art }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { art: ohne PC, test: app-allein-test.js }
+          - { art: mit PC, test: app-test.js }
+          - { art: Fernseher, test: app-tv-test.js }
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq lld llvm && python3 -m venv v && v/bin/pip install -q cryptography && PATH=$PWD/v/bin:$PATH ABIS=x86_64 ./zentrale/tools/baue-app.sh
@@ -93,15 +100,15 @@ jobs:
           for i in $(seq 1 90); do [ "$(timeout 10 $ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
           $ANDROID_HOME/platform-tools/adb devices; tail -15 emulator.log
           timeout 20 $ANDROID_HOME/platform-tools/adb shell 'settings put global window_animation_scale 0; input keyevent 82'
-      - name: App ohne PC
-        run: mkdir -p bilder && BILDER=bilder node zentrale/tools/app-allein-test.js zentrale/release/Zentrale.apk
-      - name: App mit PC
-        if: always()
-        run: mkdir -p bilder && BILDER=bilder node zentrale/tools/app-test.js zentrale/release/Zentrale.apk
+      - name: App bedienen
+        run: mkdir -p bilder && node zentrale/tools/${{ matrix.test }} zentrale/release/Zentrale.apk
+        env:
+          BILDER: bilder
+          TITEL: App ${{ matrix.art }}
       - name: Bilder vom Handy
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: app-bilder
+          name: app-bilder-${{ matrix.test }}
           path: bilder/
           retention-days: 7
