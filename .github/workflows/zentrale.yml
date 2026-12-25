@@ -24,6 +24,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: .build-tools
+          key: werkzeuge-alle-${{ hashFiles('zentrale/tools/baue-*.sh') }}
       - run: npm ci --ignore-scripts --no-audit --no-fund && npm test
         working-directory: zentrale/hub
       - name: Werkzeuge
@@ -82,21 +86,28 @@ jobs:
       matrix:
         include:
           - { art: ohne PC, test: app-allein-test.js }
-          - { art: echtes ARM-Paket, test: app-allein-test.js, abis: arm64-v8a armeabi-v7a, kurz: 1, geduld: 6 } # der Emulator übersetzt ARM
+          - { art: echtes ARM-Paket, test: app-allein-test.js, abis: arm64-v8a armeabi-v7a, kurz: 1, geduld: 6, bild: google_apis } # der Emulator übersetzt ARM
           - { art: mit PC, test: app-test.js }
           - { art: Fernseher, test: app-tv-test.js }
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: .build-tools
+          key: werkzeuge-app-${{ hashFiles('zentrale/tools/baue-*.sh') }}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq lld llvm && python3 -m venv v && v/bin/pip install -q cryptography && PATH=$PWD/v/bin:$PATH ABIS="${{ matrix.abis || 'x86_64' }}" ./zentrale/tools/baue-app.sh
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: zentrale/hub
       - name: Emulator starten
+        env:
+          # Ohne Google-Dienste, denn die starten sich im frischen Emulator neu und beenden dabei die App. Nur die Google-Fassung übersetzt ARM.
+          BILD: ${{ matrix.bild || 'default' }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME; S=$ANDROID_HOME/cmdline-tools/latest/bin; echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
-          (yes || true) | $S/sdkmanager --install 'system-images;android-34;google_apis;x86_64' emulator platform-tools > /dev/null
-          echo no | $S/avdmanager create avd -n t -k 'system-images;android-34;google_apis;x86_64' -d pixel_6 --force
+          (yes || true) | $S/sdkmanager --install "system-images;android-34;$BILD;x86_64" emulator platform-tools > /dev/null
+          echo no | $S/avdmanager create avd -n t -k "system-images;android-34;$BILD;x86_64" -d pixel_6 --force
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
           for i in $(seq 1 90); do [ "$(timeout 10 $ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
           $ANDROID_HOME/platform-tools/adb devices; tail -15 emulator.log

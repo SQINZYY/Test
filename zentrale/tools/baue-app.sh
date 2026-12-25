@@ -4,13 +4,14 @@
 set -euo pipefail
 Z="$(cd "$(dirname "$0")/.." && pwd)"; REPO="$(cd "$Z/.." && pwd)"; TOOLS="$REPO/.build-tools"; OUT="$REPO/build/zentrale-app"
 VERSION_CODE="${VERSION_CODE:-2}"; VERSION_NAME="${VERSION_NAME:-1.1}"; ABIS="${ABIS:-arm64-v8a armeabi-v7a}"; ZIEL="${ZIEL:-$Z/release/Zentrale.apk}"; MAVEN="https://repo1.maven.org/maven2"
+SPIEGEL="https://maven-central.storage-download.googleapis.com/maven2" # Googles Spiegel von Maven Central, falls das Original gerade bremst
 # Node.js für Android (MIT, Ausgabe des CoMapeo-Projekts mit 16-KB-Speicherseiten) und die C++-Bibliothek dazu (aus fbjni, Apache 2.0)
 NODE_SHA=152bfc41aed25951ada96757bce26dbffb1772a7dafe7b935660e0e9e387a2b1; CPP_SHA=7e319ae110ac5e5ef18904170aea5c3e753e915d196699d7fd39d36c8e1dfe36; ESBUILD=0.25.12
-fetch() { [ -s "$2" ] || { echo "Lade $(basename "$2") …"; for i in 1 2 3 4 5; do curl -sSfL -o "$2.tmp" "$1" && mv "$2.tmp" "$2" && break; sleep $((i * 2)); done; }; [ -s "$2" ] || { echo "Download fehlgeschlagen: $1" >&2; exit 1; }; [ -z "${3:-}" ] || echo "$3  $2" | sha256sum -c --quiet; }
+fetch() { [ -s "$2" ] || { echo "Lade $(basename "$2") …"; for i in 1 2 3 4 5 6; do u="$1"; [ $((i % 2)) = 1 ] || u="${1/#$MAVEN/$SPIEGEL}"; curl -sSfL -o "$2.tmp" "$u" && mv "$2.tmp" "$2" && break; sleep $((i * 2)); done; }; [ -s "$2" ] || { echo "Download fehlgeschlagen: $1" >&2; exit 1; }; [ -z "${3:-}" ] || echo "$3  $2" | sha256sum -c --quiet; }
 mkdir -p "$TOOLS"; laeufe=()
-fetch "$MAVEN/org/apktool/apktool-lib/3.0.3/apktool-lib-3.0.3.jar" "$TOOLS/apktool-lib.jar" & laeufe+=($!)
-fetch "$MAVEN/com/jakewharton/android/repackaged/dalvik-dx/16.0.1/dalvik-dx-16.0.1.jar" "$TOOLS/dx.jar" & laeufe+=($!)
-fetch "$MAVEN/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar" "$TOOLS/android-all-14.jar" & laeufe+=($!)
+fetch "$MAVEN/org/apktool/apktool-lib/3.0.3/apktool-lib-3.0.3.jar" "$TOOLS/apktool-lib.jar" 983773879fd89ede2cd938858e3efce2a90ac1123f6a5140e9d949dcf4464e3e & laeufe+=($!)
+fetch "$MAVEN/com/jakewharton/android/repackaged/dalvik-dx/16.0.1/dalvik-dx-16.0.1.jar" "$TOOLS/dx.jar" 1e4b645628e3bdb097b5331d669e177ef235a551582a8c646dbe36865e541907 & laeufe+=($!)
+fetch "$MAVEN/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar" "$TOOLS/android-all-14.jar" 6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977 & laeufe+=($!)
 fetch "https://registry.npmjs.org/@comapeo/nodejs-mobile-react-native/-/nodejs-mobile-react-native-18.20.4-2.tgz" "$TOOLS/node-android-18.20.4-2.tgz" $NODE_SHA & laeufe+=($!)
 fetch "$MAVEN/com/facebook/fbjni/fbjni/0.7.0/fbjni-0.7.0.aar" "$TOOLS/fbjni-0.7.0.aar" $CPP_SHA & laeufe+=($!)
 fetch "https://raw.githubusercontent.com/nodejs/node/v18.20.4/LICENSE" "$TOOLS/node-18.20.4-LICENSE" & laeufe+=($!)
