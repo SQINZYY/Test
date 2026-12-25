@@ -147,3 +147,10 @@ test('Eigene Programme: melden sich als Gerät an und werden gerufen', async t =
 });
 
 test('Umlaute aus der Windows-Eingabeaufforderung', () => { const { entziffere } = Server; assert.equal(entziffere('M%FCnze+werfen'), 'Münze werfen'); assert.equal(entziffere('M%C3%BCnze'), 'Münze'); assert.equal(entziffere('100%25 an'), '100% an'); });
+
+test('Tag und Nacht nach dem Sonnenstand, nicht nach altem Wetter', async t => {
+  const D = require('../../hub/lib/draussen.js'), d = new D({ konf: { ort: { name: 'Köln', lat: 50.94, lon: 6.96 } } }); d.holeWetter = async () => ({ grad: 3, tag: true });
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 25, 2, 40) }); assert.deepEqual(await d.wetter(), { grad: 3, tag: false });
+  t.mock.timers.setTime(Date.UTC(2026, 11, 25, 12)); assert.equal((await d.wetter()).tag, true);
+  d.holeWetter = async () => null; assert.equal(await d.wetter(), null);
+});

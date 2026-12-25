@@ -23,7 +23,11 @@ class Draussen {
     const j = await holeJson({ url: `${this.orte}/v1/search?count=6&language=de&name=${encodeURIComponent(q)}`, timeout: 6000 });
     return (j.results || []).map(o => ({ name: o.name, zusatz: [o.admin1, o.country].filter(Boolean).join(', '), lat: o.latitude, lon: o.longitude }));
   }
+  /** Wetter, höchstens 15 Minuten alt. Ob es Tag ist, sagt der Sonnenstand von jetzt */
   async wetter() {
+    const w = await this.holeWetter(), s = w && this.sonne(), j = Date.now(); return s ? { ...w, tag: j > +s.auf && j < +s.unter } : w;
+  }
+  async holeWetter() {
     const o = this.konf.ort; if (!o) return null;
     if (this.letztes && Date.now() - this.am < 15 * 60e3) return this.letztes;
     try {

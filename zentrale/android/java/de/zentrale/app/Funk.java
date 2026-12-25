@@ -31,7 +31,7 @@ final class Funk {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL("http://" + adresse + "/api/info").openConnection();
-            c.setConnectTimeout(2500); c.setReadTimeout(2500); c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(2500); c.setReadTimeout(5000); c.setInstanceFollowRedirects(false);
             if (c.getResponseCode() != 200) return false;
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
             char[] b = new char[4096]; int n = r.read(b);

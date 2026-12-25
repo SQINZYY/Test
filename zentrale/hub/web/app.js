@@ -52,7 +52,7 @@
     if (!i.angemeldet) return zeigeTor(); if (app && i.macs) location.href = 'zentrale-app://merke?name=' + encodeURIComponent(i.name) + '&id=' + encodeURIComponent(i.id) + '&mac=' + encodeURIComponent(i.macs.join(','));
     $('#tor').hidden = true; $('#app').hidden = false; if (!ws) verbinde(); holeWetter(); geteilt();
   }
-  async function holeWetter() { try { wetter = (await ruf('wetter', {}, { still: true })).wetter; maleKopf(); } catch { /* ohne Wetter */ } }
+  async function holeWetter() { try { wetter = (await ruf('wetter', {}, { still: true })).wetter; male(); } catch { /* ohne Wetter */ } }
   setInterval(holeWetter, 15 * 60e3);
 
   // ---------- Geräte ----------

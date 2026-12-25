@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         if (!adresse.matches("[A-Za-z0-9.\\-]{1,253}:\\d{1,5}")) { sag("Das ist keine Adresse."); return; }
         new Thread() { @Override public void run() {
             final boolean da = Funk.antwortet(adresse);
-            haupt.post(new Runnable() { @Override public void run() { if (isFinishing()) return; if (da) { merk.edit().putString("adresse", adresse).apply(); oeffne(adresse); } else sag("Unter " + adresse + " antwortet keine Zentrale."); } });
+            haupt.post(new Runnable() { @Override public void run() { if (isFinishing()) return; if (da) { merk.edit().putString("adresse", adresse).apply(); oeffne(adresse); } else if (host.isEmpty()) { suchlauf++; js("meldung(" + JSONObject.quote("Unter " + adresse + " antwortet keine Zentrale. Stimmt die Adresse, und sind Handy und PC im selben WLAN?") + ")"); } } });
         } }.start();
     }
     private void sag(String t) { Toast.makeText(this, t, Toast.LENGTH_LONG).show(); }
