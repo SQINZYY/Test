@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     private IBinder draht;            // Verbindung zur Zentrale auf diesem Gerät
     private volatile int startlauf;
     private View warten;
+    private TextView warteText;
     private boolean sucht;            // die Verbinden-Seite ist offen
     private String startFehler;
     private String umzug = "";        // „adresse/code“ der Zentrale am PC, von der Geräte und Szenen mitkommen
@@ -134,7 +135,7 @@ public class MainActivity extends Activity {
     private void folge() {
         final int lauf = ++startlauf;
         new Thread() { @Override public void run() {
-            long ende = System.currentTimeMillis() + 45000;
+            final long ab = System.currentTimeMillis(), ende = ab + 90000; boolean gesagt = false;
             while (lauf == startlauf) {
                 final JSONObject j = HubDienst.lies(MainActivity.this, "laufend.json"); final String adresse = "127.0.0.1:" + j.optInt("port"); final boolean da = j.optInt("port") > 0 && Funk.antwortet(adresse), aus = System.currentTimeMillis() > ende;
                 if (da || aus) { haupt.post(new Runnable() { @Override public void run() {
@@ -142,15 +143,16 @@ public class MainActivity extends Activity {
                     if (!da) { startFehler = "Die Zentrale auf diesem Gerät ist nicht gestartet. Versuch es noch einmal. Hilft das nicht, starte das Gerät neu."; zeigeSuche(); return; } if (adresse.equals(host)) return;
                     suchlauf++; host = adresse; String mit = umzug; umzug = ""; web.loadUrl("http://" + adresse + (fernseher ? "/tv" : "/") + "?k=" + j.optString("schluessel") + (mit.isEmpty() ? "" : "#umzug=" + mit));
                 } }); return; }
+                if (!gesagt && System.currentTimeMillis() - ab > 12000) { gesagt = true; haupt.post(new Runnable() { @Override public void run() { if (lauf == startlauf && warteText != null) warteText.setText("Die Zentrale startet\nBeim ersten Mal dauert das etwas länger."); } }); }
                 SystemClock.sleep(120);
             }
         } }.start();
     }
     private void zeigeWarten(boolean an) {
-        if (warten != null) { rahmen.removeView(warten); warten = null; } if (!an) return;
+        if (warten != null) { rahmen.removeView(warten); warten = null; warteText = null; } if (!an) return;
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER); l.setBackgroundColor(0xFF1B1517);
         ProgressBar k = new ProgressBar(this); TextView t = new TextView(this); t.setText("Die Zentrale startet"); t.setTextColor(0xFFDCC9C1); t.setTextSize(17); t.setGravity(Gravity.CENTER); t.setPadding(0, 36, 0, 0);
-        l.addView(k); l.addView(t); rahmen.addView(l, voll()); warten = l;
+        l.addView(k); l.addView(t); rahmen.addView(l, voll()); warten = l; warteText = t;
     }
     private final Runnable lassLos = new Runnable() { @Override public void run() { loese(); } };
     @Override protected void onStart() { super.onStart(); haupt.removeCallbacks(lassLos); if (allein()) { if (gebunden) zuSehen(); else if (!host.isEmpty()) binde(); } }
